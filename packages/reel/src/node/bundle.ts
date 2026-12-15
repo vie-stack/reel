@@ -104,6 +104,7 @@ export function pageAliases(entryDir: string): Record<string, string> {
     "@js-stack/renderer/solid/jsx-runtime": join(dirname(renderer), "solid/jsx-runtime.ts"),
     "@js-stack/renderer/solid": join(dirname(renderer), "solid.ts"),
     "@js-stack/renderer/resize": join(dirname(renderer), "resize.ts"),
+    "@js-stack/renderer/subpixel": join(dirname(renderer), "subpixel.ts"),
     "@js-stack/renderer": renderer,
     "@js-stack/reel/browser": join(pkgRoot, "src/browser/index.ts"),
     "@js-stack/reel/layout": join(pkgRoot, "src/layout.ts"),

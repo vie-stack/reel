@@ -13,6 +13,9 @@
       "@js-stack/renderer": [
         "./.stack/packages/renderer/src/index.ts"
       ],
+      "@js-stack/renderer/subpixel": [
+        "./.stack/packages/renderer/src/subpixel.ts"
+      ],
       "@js-stack/renderer/solid": [
         "./.stack/packages/renderer/src/solid.ts"
       ],

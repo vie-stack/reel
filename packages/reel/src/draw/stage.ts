@@ -685,8 +685,9 @@ export async function mountStage(
   type Box = { x: number; y: number; w: number; h: number };
   type Boxes = Map<Node, Box | null>;
   const boxCache = new Map<number, Boxes>();
-  // The `x` and `y` the composition set on the nodes moved to whole pixels, put back before posing.
-  const snapped = new Map<Node, { x: number; y: number }>();
+  // The `x` and `y` the composition set on the nodes moved to whole pixels (`x`, `y`), and where
+  // they were put (`at`), put back before posing.
+  const snapped = new Map<Node, { x: number; y: number; at: { x: number; y: number } }>();
   const REST = 1e-3;
 
   function unsnap(): void {
@@ -741,9 +742,10 @@ export async function mountStage(
           const ex = Math.round(box.x + dx) - (box.x + dx);
           const ey = Math.round(box.y + dy) - (box.y + dy);
           if (Math.abs(ex) > 1e-6 || Math.abs(ey) > 1e-6) {
-            snapped.set(n, { x: n.x, y: n.y });
+            const was = { x: n.x, y: n.y };
             n.x += ex / scale;
             n.y += ey / scale;
+            snapped.set(n, { ...was, at: { x: n.x, y: n.y } });
             dx += ex;
             dy += ey;
           }
@@ -767,7 +769,11 @@ export async function mountStage(
         renderer.requestFrame();
         await settle();
       },
-      posed: (n, axis) => snapped.get(n)?.[axis] ?? n[axis],
+      // A value set since the snap (a live override in the studio) is the node's own.
+      posed: (n, axis) => {
+        const s = snapped.get(n);
+        return s && n[axis] === s.at[axis] ? s[axis] : n[axis];
+      },
       gl,
     },
     async draw(frame, o = {}) {

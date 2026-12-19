@@ -106,6 +106,7 @@ await build({
       "@js-stack/renderer/solid/jsx-runtime": join(renderer, "solid/jsx-runtime.ts"),
       "@js-stack/renderer/solid": join(renderer, "solid.ts"),
       "@js-stack/renderer/resize": join(renderer, "resize.ts"),
+      "@js-stack/renderer/subpixel": join(renderer, "subpixel.ts"),
       "@js-stack/renderer": join(renderer, "index.ts"),
     },
   },
@@ -131,6 +132,7 @@ const config = {
     paths: {
       "@js-stack/reel": [join(pkgRoot, "src/index.ts")],
       "@js-stack/reel/*": [join(pkgRoot, "src/*.ts")],
+      "@js-stack/renderer/subpixel": [join(renderer, "subpixel.ts")],
       "@js-stack/renderer": [join(renderer, "index.ts")],
       "@js-stack/renderer/solid": [join(renderer, "solid.ts")],
       "@js-stack/renderer/solid/jsx-runtime": [join(renderer, "solid/jsx-runtime.ts")],
@@ -168,6 +170,7 @@ const bare = {
   "@js-stack/renderer/solid/jsx-runtime": "renderer/solid/jsx-runtime.js",
   "@js-stack/renderer/solid": "renderer/solid.js",
   "@js-stack/renderer/resize": "renderer/resize.js",
+  "@js-stack/renderer/subpixel": "renderer/subpixel.js",
   "@js-stack/renderer": "renderer/index.js",
   "@vie-stack/focus": "focus/index.js",
   "@js-stack/reel/solid": "reel/solid.js",

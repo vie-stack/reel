@@ -7,8 +7,8 @@ import { tabsIndicator } from "@tv-ui/component/tabs/indicator";
 import { dragToClose } from "@tv-ui/component/dialog/drag";
 import { dialogResize } from "@tv-ui/component/dialog/resize";
 import { ApiError } from "../api/client.ts";
-import type { ExportKind, ExportQuality, ProjectTemplate, RenderJob, RenderRequest } from "../api/types.ts";
-import { t, type MessageKey } from "../i18n/index.ts";
+import type { ExportKind, ExportQuality, RenderJob, RenderRequest } from "../api/types.ts";
+import { lang, t, type MessageKey } from "../i18n/index.ts";
 import { baseName, EXPORT_KINDS, EXPORT_QUALITIES, EXPORT_SCALES, exportRequest, GIF_FPS, hasQuality, isRange, outputName, retarget } from "../model/export.ts";
 import {
   buildCreateRequest,
@@ -19,6 +19,7 @@ import {
   stemFromFileName,
   validateDimensions,
   validateProjectName,
+  type NewTemplate,
   type ResolutionPreset,
 } from "../model/project.ts";
 import { parseColor, shortColor } from "../model/props.ts";
@@ -175,7 +176,7 @@ export function NewProjectDialog(props: { studio: Studio; onClose: () => void; /
   const [address, setAddress] = createSignal("");
   const [name, setName] = createSignal("");
   const [touchedName, setTouchedName] = createSignal(false);
-  const [template, setTemplate] = createSignal<Exclude<ProjectTemplate, "code">>("title");
+  const [template, setTemplate] = createSignal<NewTemplate>("title");
   const [width, setWidth] = createSignal(1920);
   const [height, setHeight] = createSignal(1080);
   const [fps, setFps] = createSignal(30);
@@ -294,6 +295,7 @@ export function NewProjectDialog(props: { studio: Studio; onClose: () => void; /
         background: background(),
         code: code(),
         fileName: fileName(),
+        language: lang() === "vi" ? "vi" : "en",
       });
       const created = await props.studio.createComposition(request);
       if (created) presence.close(props.onClose, true);
@@ -397,9 +399,10 @@ export function NewProjectDialog(props: { studio: Studio; onClose: () => void; /
                 { value: "title", label: t("templateTitle") },
                 { value: "motion", label: t("templateMotion") },
                 { value: "blank", label: t("templateBlank") },
+                { value: "article", label: t("templateArticle") },
               ]}
               value={template()}
-              onValueChange={(v) => v && setTemplate(v as Exclude<ProjectTemplate, "code">)}
+              onValueChange={(v) => v && setTemplate(v as NewTemplate)}
             />
             <Select
               size="sm"

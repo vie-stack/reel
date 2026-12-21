@@ -611,6 +611,56 @@ export default defineComposition({
     expect(errors).toEqual([]);
   });
 
+  it("makes a video from an article: a link checked, the prompt copied, the assistant's answer built into a project", async () => {
+    await inPage("no write going on", "!__studio.busy() && !__studio.loading()");
+    await click("Ask AI");
+    await page.evaluate("globalThis.__copied = []; navigator.clipboard.writeText = async (t) => void globalThis.__copied.push(t); true");
+    await click("Video from an article");
+    await inPage("the article dialog", `!!__studioPlace("Article link")`);
+    // A link that is not http(s) is refused: the prompt is not copied.
+    await click("Article link");
+    const bad = "ftp://example.com/story";
+    await page.call("Input.insertText", { text: bad });
+    await click("Copy prompt");
+    await wait(300);
+    expect(await page.evaluate<number>("globalThis.__copied.length")).toBe(0);
+    for (let i = 0; i < bad.length; i++) await key("Backspace");
+    await page.call("Input.insertText", { text: "https://news.example.org/cities/trees" });
+    await click("Copy prompt");
+    await inPage("the prompt copied", "globalThis.__copied.length === 1");
+    const prompt = await page.evaluate<string>("globalThis.__copied[0]");
+    expect(prompt).toContain("https://news.example.org/cities/trees");
+    expect(prompt).toContain("Length: 30 seconds");
+    expect(prompt).toContain("Picture: 9:16 (vertical)");
+    expect(prompt).toContain('"scenes": [');
+
+    // The assistant's answer, its JSON in a fence among other text, becomes a project of the Article preset.
+    await click("2. Answer");
+    await click("The assistant's answer");
+    const answer = {
+      title: "Trees cool city streets",
+      subtitle: "What a summer of shade measured",
+      scenes: [
+        { type: "point", heading: "Streets run hot", text: "Asphalt keeps the day's heat into the night." },
+        { type: "chart", title: "Afternoon heat by street", unit: "°C", data: [{ label: "Bare", value: 38 }, { label: "Shaded", value: 32 }] },
+      ],
+      source: { name: "news.example.org", url: "https://news.example.org/cities/trees" },
+    };
+    await page.call("Input.insertText", { text: "Here is the video:\n\n```json\n" + JSON.stringify(answer, null, 2) + "\n```\nHope it helps." });
+    await click("Create video");
+    const made = join(dir, "article-trees-cool-city-streets/scene.ts");
+    await until("the article's scene.ts written", () => existsSync(made));
+    const code = readFileSync(made, "utf8");
+    expect(code).toContain("width: 1080, height: 1920, fps: 30, durationInFrames: 900");
+    expect(code).toContain('text: "Streets run hot"');
+    expect(code).not.toContain("Hope it helps");
+    await inPage("the article rendered", '__studio.current()?.name.endsWith("article-trees-cool-city-streets/scene.ts") && __studio.config()?.props?.title === "Trees cool city streets" && __studio.index()?.all.some((i) => i.node.label === "credit site") && !__studio.error()');
+    await page.evaluate('__studio.open("0")');
+    await inPage("original scene back", '__studio.currentId() === "0" && __studio.index()');
+    await click("Inspector");
+    expect(errors).toEqual([]);
+  });
+
   it("imports a project from a GitHub address into a folder: code, data and public files", async () => {
     await inPage("no write going on", "!__studio.busy() && !__studio.loading()");
     await page.evaluate(installFakeGitHub({ "ada/films": FAKE_PROJECT }));

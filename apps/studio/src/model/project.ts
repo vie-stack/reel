@@ -1,6 +1,7 @@
 // Pure helpers for the New Project / Import Code dialog: presets, validation matching the
 // backend rules, filename-to-project-name derivation, and request building.
 import type { CreateCompositionRequest, ProjectTemplate } from "../api/types.ts";
+import { articleCode, SAMPLE_ARTICLE, type ArticleLanguage } from "./article.ts";
 
 export type ResolutionPreset = "16:9" | "9:16" | "1:1" | "custom";
 
@@ -67,7 +68,8 @@ export function stemFromFileName(fileName: string): string {
 export interface NewProjectDraft {
   mode: "template" | "code";
   name: string;
-  template: Exclude<ProjectTemplate, "code">;
+  /** A server template, or the Article preset filled with its sample (made here, sent as code). */
+  template: NewTemplate;
   width: number;
   height: number;
   fps: number;
@@ -75,7 +77,11 @@ export interface NewProjectDraft {
   background: string;
   code: string;
   fileName?: string;
+  /** The language of the Article preset's sample. Default English. */
+  language?: ArticleLanguage;
 }
+
+export type NewTemplate = Exclude<ProjectTemplate, "code"> | "article";
 
 /** Turns the dialog's fields into the payload `POST /api/compositions` expects. */
 export function buildCreateRequest(draft: NewProjectDraft): CreateCompositionRequest {
@@ -87,6 +93,12 @@ export function buildCreateRequest(draft: NewProjectDraft): CreateCompositionReq
       code: draft.code,
       ...(draft.fileName ? { fileName: draft.fileName } : {}),
     };
+  }
+  if (draft.template === "article") {
+    const language = draft.language ?? "en";
+    const sample = SAMPLE_ARTICLE[language];
+    const video = { width: Math.round(draft.width), height: Math.round(draft.height), fps: Math.round(draft.fps), durationInFrames: Math.max(1, Math.round(draft.durationInFrames)), background: draft.background.trim(), language, credit: true };
+    return { name, template: "code", code: articleCode(sample, video), fileName: "scene.ts" };
   }
   return {
     name,

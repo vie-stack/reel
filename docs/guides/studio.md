@@ -149,6 +149,20 @@ The pane above the code has four tabs: **Inspector**, **Inputs**, **Presets** an
   only copies it. **Paste the answer** opens the new project dialog on its code tab: paste the reply
   as it came, the whole file or the message with its code block. The sites are an option of the
   studio (`aiSites` in `createStudio`), ChatGPT, Claude, Gemini, Grok, Perplexity and Le Chat by default.
+- **From article** (the globe in the Ask AI header, or the row at the end of the panel) makes a
+  video from an article's link. The studio fetches nothing: on **1. Prompt** paste the link (an
+  `http://` or `https://` address; anything else is refused with a message), pick the length (15, 30
+  or 60 s), the aspect (9:16, 16:9, 1:1), the number of scenes (auto or a number), the video's
+  language (English or Vietnamese, the studio's language at first) and whether it ends on a credit
+  to the source (on by default), then **Copy prompt** and give it to an AI assistant that can read
+  web pages. The prompt asks for one JSON object only (its format and an example are in the
+  prompt): a title, key points with short texts, a chart when the article has numbers, and the
+  source's name and address; it asks the assistant to summarise in its own words, copy no long
+  passages and use no media from the article. On **2. Answer** paste the reply as it came (in a
+  ```` ```json ```` fence or among other text); the studio checks it, says what is wrong when it is
+  not JSON or not the format, and builds a project of the **Article** preset: a title scene, a scene
+  per point or chart, and a closing scene with "Source", the site and the address. The title,
+  subtitle, accent and credit are input props; each scene is its own sequence, ready to edit.
 
 The [online studio](#the-online-studio) does all of this too, writing into its browser project.
 
@@ -165,8 +179,8 @@ it with yours. Nothing is written until you choose.
 Press the **New project** button next to the composition picker in the top bar (or open `reel studio`
 in an empty folder):
 
-- **From template**: choose a folder name, a starter template (**Title card**, **Basic motion**, or
-  **Blank**), a resolution preset (`1920×1080`, `1080×1920`, `1080×1080`, or custom even dimensions),
+- **From template**: choose a folder name, a starter template (**Title card**, **Basic motion**,
+  **Blank**, or **Article**: the From article preset filled with a sample article), a resolution preset (`1920×1080`, `1080×1920`, `1080×1080`, or custom even dimensions),
   frame rate (`24`, `30`, `60`), duration (in seconds or frames), and background color. Studio writes
   `<name>/scene.ts`, compiles it, runs `reel check`, and opens it immediately.
 - **Paste / Import code**: paste `@js-stack/reel` composition code (for example an AI chat's answer:

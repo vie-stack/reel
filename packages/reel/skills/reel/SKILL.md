@@ -136,7 +136,10 @@ off its middle (`off-center`, with the pixels to move).
   composition and read them from `setup(stage, props)`; the studio's Inputs panel edits them, and
   `schema` from `@js-stack/reel/schema` picks the control ([reference/api.md](reference/api.md)).
 - The prompt a person pastes into an AI chat to write a composition, and the studio's Ask AI panel
-  sends: [reference/prompt.md](reference/prompt.md).
+  sends: [reference/prompt.md](reference/prompt.md). Its **From article** asks an AI assistant to
+  summarise an article's link as JSON and builds the Article preset from the answer (a title scene,
+  key-point and chart scenes, the source's credit, each part a `stage.sequence`); a video from an
+  article made by hand follows the same shape and credits its source.
 - Renders: `--deterministic` gives the same bytes every time (software only); `--hw` hardware.
 
 ## License

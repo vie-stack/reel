@@ -1,17 +1,19 @@
 // Ask AI: the user's request becomes the standard prompt for writing reel code (with the open scene's
 // code and input props), which opens in an AI chat site (in its address when the site takes one,
 // else copied to paste there) or is copied. The answer comes back through the new project dialog's
-// code import, which takes a whole file or a reply with its code block.
+// code import, which takes a whole file or a reply with its code block. "From article" opens the
+// dialog that makes a video from an article's link (`Article.tsx`).
 import { createSignal, For, Show, type Element } from "solid-js";
-import { Box, HostList, type HostNode } from "@tv-ui/base";
-import { Button, Input, useTheme } from "@tv-ui/component";
+import { Box, Focusable, HostList, type HostNode } from "@tv-ui/base";
+import { Button, Icon, Input, useTheme } from "@tv-ui/component";
+import { chevronRight, globe } from "@tv-ui/component/icons";
 import { scrollBar } from "@tv-ui/component/scroll-bar";
 import { t } from "../i18n/index.ts";
 import type { Studio } from "../studio.ts";
-import { useLook } from "../theme.ts";
-import { HEADER, Header, Label } from "./parts.tsx";
+import { cursors, LINE, metrics, useLook } from "../theme.ts";
+import { CLEAR, HEADER, Header, IconButton, Label } from "./parts.tsx";
 
-export function AskAI(props: { studio: Studio; width: number; height: number; header?: Element; onPaste: () => void; ref?: (node: HostNode) => void }): Element {
+export function AskAI(props: { studio: Studio; width: number; height: number; header?: Element; onPaste: () => void; /** Opens the dialog that makes a video from an article. */ onArticle: () => void; ref?: (node: HostNode) => void }): Element {
   const theme = useTheme();
   const c = theme.colors;
   const look = useLook();
@@ -30,7 +32,10 @@ export function AskAI(props: { studio: Studio; width: number; height: number; he
 
   return (
     <Box width={props.width} height={props.height} color={c.surface}>
-      <Header title={t("aiTitle")} width={props.width} lead={props.header} />
+      {/* "From article" is in the header too, in view however short the pane is. */}
+      <Header title={t("aiTitle")} width={props.width} lead={props.header}>
+        <IconButton icon={globe} label={t("articleTitle")} onPress={() => props.onArticle()} />
+      </Header>
       <Box y={HEADER} width={props.width} height={props.height - HEADER} clip>
         <HostList
           ref={(n: HostNode) => {
@@ -78,9 +83,43 @@ export function AskAI(props: { studio: Studio; width: number; height: number; he
           <Show when={s.local}>
             <Label width={inner()} maxLines={3} color={c.mutedForeground}>{t("aiPasteNote")}</Label>
           </Show>
+          <Box width={inner()} height={1} color={look.hairline} />
+          <ArticleEntry width={inner()} onPress={() => props.onArticle()} />
         </HostList>
         {scrollBar()({ target: list, orientation: "vertical", x: 0, y: 0, width: props.width, height: props.height - HEADER })}
       </Box>
     </Box>
+  );
+}
+
+/** The entry in the Ask AI panel that opens the dialog: an icon, its name and a line on what it does. */
+function ArticleEntry(props: { width: number; onPress: () => void }): Element {
+  const theme = useTheme();
+  const c = theme.colors;
+  const look = useLook();
+  const text = () => props.width - 2 * metrics.row - 16 - 8;
+  return (
+    <Focusable
+      width={props.width}
+      direction="row"
+      align="center"
+      gap={8}
+      padding={[6, 4]}
+      label={t("articleOpen")}
+      onPress={() => props.onPress()}
+      cursor={cursors.action}
+      style={{ radius: theme.radius.sm, color: CLEAR, alpha: 1, $hover: { color: c.muted }, $focus: { color: c.focus } }}
+    >
+      <Box width={metrics.row} height={metrics.row} direction="row" justify="center" align="center" color={c.muted} border={{ width: LINE, color: look.frame }}>
+        <Icon icon={globe} size={16} color={c.foreground} />
+      </Box>
+      <Box width={text()} direction="column" gap={2}>
+        <Label width={text()} color={c.foreground}>{t("articleOpen")}</Label>
+        <Label width={text()} maxLines={2} color={c.mutedForeground}>{t("articleOpenNote")}</Label>
+      </Box>
+      <Box width={metrics.row} height={metrics.row} direction="row" justify="center" align="center">
+        <Icon icon={chevronRight} size={14} color={c.mutedForeground} />
+      </Box>
+    </Focusable>
   );
 }

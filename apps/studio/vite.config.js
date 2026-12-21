@@ -1,5 +1,8 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { APP_FONT } from "../../vendor/tv-ui/packages/app/src/font.ts";
 import { tvApp } from "../../vendor/tv-ui/packages/app/src/vite.ts";
 
 const src = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -17,13 +20,17 @@ const rolldownBinding = fileURLToPath(new URL("dist/rolldown-binding.wasi-browse
 //
 // In development the API of a running studio is proxied: start one with
 // `pnpm reel studio --port 3777`, or set REEL_STUDIO_URL.
+// The interface's web font family: `UI_FONT` in src/theme.ts, the name the start loads the font under.
+const UI_FONT = "Geist";
+
 const studio = process.env.REEL_STUDIO_URL ?? "http://127.0.0.1:3777";
 const proxy = { target: studio, changeOrigin: true, headers: { origin: studio } };
 
 /**
  * Eliminates startup waterfalls in both server and static modes:
  * - sets `data-theme` and `lang` synchronously before first paint so the splash matches the saved theme/language;
- * - preloads the UI web font in parallel with the entry bundle;
+ * - preloads the UI web font (tv-ui's, which the Vite preset copies into the build and the start
+ *   loads) in parallel with the entry bundle, and names it for the splash's CSS;
  * - starts fetching `compositions.json` (static) or `/api/compositions` (server) in `<head>` while JS downloads.
  */
 function studioBoot() {
@@ -48,20 +55,52 @@ function studioBoot() {
         `  globalThis.reelBoot = fetch(${JSON.stringify(dataUrl)}).then((r) => (r.ok ? r.json() : null)).catch(() => null);`,
         "})();",
       ].join("\n");
+      const font = `${root}fonts/${APP_FONT}.woff`;
       return [
         { tag: "script", children: bootScript, injectTo: "head-prepend" },
-        {
-          tag: "link",
-          attrs: { rel: "preload", as: "font", type: "font/woff", crossorigin: "", href: `${root}fonts/Roboto-Regular.woff` },
-          injectTo: "head",
-        },
+        { tag: "link", attrs: { rel: "preload", as: "font", type: "font/woff", crossorigin: "", href: font }, injectTo: "head" },
+        { tag: "style", children: `@font-face { font-family: ${UI_FONT}; src: url(${JSON.stringify(font)}) format("woff"); font-display: swap; }`, injectTo: "head" },
       ];
     },
   };
 }
 
+/**
+ * Fails the build when a `<link rel="preload">` or `"modulepreload"` of the built page names a file
+ * the build does not hold: a preload of a font the build no longer ships is a 404 on every visit.
+ */
+function preloadsExist() {
+  let base = "/";
+  let outDir = "";
+  return {
+    name: "reel-studio:preloads-exist",
+    apply: "build",
+    configResolved(resolved) {
+      base = resolved.base;
+      outDir = resolved.build.outDir;
+    },
+    closeBundle: {
+      order: "post",
+      handler() {
+        const page = join(outDir, "index.html");
+        if (!existsSync(page)) return;
+        const html = readFileSync(page, "utf8");
+        const missing = [];
+        for (const [link] of html.matchAll(/<link\b[^>]*>/g)) {
+          if (!/\brel=["']?(?:module)?preload\b/.test(link)) continue;
+          const href = /\bhref=["']?([^"'\s>]+)/.exec(link)?.[1];
+          if (!href || /^[a-z]+:/i.test(href)) continue;
+          const path = href.startsWith(base) ? href.slice(base.length) : href.replace(/^\.?\//, "");
+          if (!existsSync(join(outDir, path.split(/[?#]/)[0]))) missing.push(href);
+        }
+        if (missing.length) throw new Error(`index.html preloads files the build does not have: ${missing.join(", ")}`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [tvApp({ adapter: "viestack", baseEnv: "REEL_STUDIO_BASE", background: "#101010", workspace: tvui(".") }), studioBoot()],
+  plugins: [tvApp({ adapter: "viestack", baseEnv: "REEL_STUDIO_BASE", background: "#101010", workspace: tvui(".") }), studioBoot(), preloadsExist()],
   resolve: {
     alias: [
       { find: /^@tv-ui\/adapter-test$/, replacement: tvui("packages/adapter-test/src/index.ts") },

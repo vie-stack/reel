@@ -26,7 +26,7 @@ import { createStudio } from "./studio.ts";
 import { COARSE, followDevice, HAS_TOUCH, studioStage } from "./lib/device.ts";
 import { download } from "./lib/download.ts";
 import { defaultPreviewQuality } from "./model/layout.ts";
-import { looks, setTheme, studioTheme, themes } from "./theme.ts";
+import { looks, setTheme, studioTheme, themes, UI_FONT } from "./theme.ts";
 import { uploadFiles } from "./ui/Assets.tsx";
 import { Shell } from "./ui/Shell.tsx";
 
@@ -85,7 +85,9 @@ async function boot(): Promise<void> {
 
   const [{ render, renderer }] = await Promise.all([
     startVieStack({
-      theme: studioTheme,
+      // The start loads the web font under the theme's family name and clears to its background:
+      // the font goes under its own name, which the theme's list (SANS) names first.
+      theme: { typography: { fontFamily: UI_FONT }, colors: { background: studioTheme.colors.background } },
       stage: studioStage(),
       add: [overlay, image, motion, clipboard, rightClick, desktop, pointerTarget, liveViewport, liveTexture],
       // A mouse drags layers and clips, not lists; on a touch screen a swipe scrolls the list under

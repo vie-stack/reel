@@ -104,7 +104,7 @@ Mostly gray with keywords in the accent; every color reads at 4.5:1 or more on `
 
 | Family | Token | Used for |
 | --- | --- | --- |
-| Sans | `SANS` (the theme's `fontFamily`) | Every label, title, menu, button, tab and dialog text |
+| Sans | `SANS` (the theme's `fontFamily`: Geist 400, the web font the build ships in `fonts/`, then the system's sans) | Every label, title, menu, button, tab and dialog text |
 | Mono | `MONO` | Timecodes, frame counts, ruler ticks, values in number fields, colors, asset sizes, code |
 
 Sizes come from tv-ui's desktop scale: `sm` 12/16 (rows, labels), `md` 14/20 (body), `lg` 18/24

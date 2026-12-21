@@ -22,7 +22,7 @@ const ready = (() => {
   }
 })();
 
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".mp4": "video/mp4" };
+const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff": "font/woff", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".mp4": "video/mp4" };
 const KEYS: Record<string, number> = { Enter: 13, Escape: 27, Backspace: 8, End: 35 };
 
 describe.skipIf(!ready)("the static studio", { timeout: 120_000 }, () => {
@@ -102,6 +102,11 @@ describe.skipIf(!ready)("the static studio", { timeout: 120_000 }, () => {
   it("isolates itself on a plain host and opens on the projects when there is none", async () => {
     expect(await page.evaluate("crossOriginIsolated")).toBe(true);
     expect(await page.evaluate("__studio.local && !!__studio.projects")).toBe(true);
+    // Everything the page asked for is there: a preload of a file the build no longer ships is a
+    // 404 on every visit, which no script sees.
+    expect(await page.evaluate("performance.getEntriesByType('resource').filter((e) => e.responseStatus >= 400).map((e) => e.name)")).toEqual([]);
+    // The interface draws in its web font, loaded under the name the theme gives first.
+    expect(await page.evaluate("[...document.fonts].some((f) => f.family === 'Geist' && f.status === 'loaded')")).toBe(true);
     await until("the projects dialog", '__studioPlace("Import zip") && __studioPlace("Open a copy: title-intro")');
     // The compiler's WebAssembly loads with the first project, not with the app.
     expect(await page.evaluate("performance.getEntriesByType('resource').filter((e) => e.name.endsWith('.wasm')).length")).toBe(0);

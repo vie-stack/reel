@@ -359,7 +359,13 @@ uses the inspector's fields, gaps and type.
   thumbnails are JPEGs rendered by reel from each preset's code (`pnpm studio:presets`, into
   `public/presets/`), so they show exactly what is inserted.
 - **Ask AI**: a multiline request field, the sites as half-width secondary `Button`s in rows of two,
-  then **Copy prompt** (`primary`) and **Paste the answer**. No site logo: the names only.
+  then **Copy prompt** (`primary`) and **Paste the answer**. No site logo: the names only. A
+  `globe` `IconButton` in the header and a row at the end of the panel (a `globe` in a 1px `frame`
+  square, the name, a note in `muted`, a `chevronRight`) open **From article**: a dialog at the
+  new project dialog's width with two `pill` tabs, **1. Prompt** (the link field with its error,
+  two rows of half-width `Select`s, the credit's `Switch`, **Paste the answer**; footer **Copy
+  prompt**) and **2. Answer** (a mono multiline field whose error says what is wrong, a line on
+  what it will make; footer **Create video**).
 
 ## The code and the layers
 

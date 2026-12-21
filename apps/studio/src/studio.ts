@@ -12,6 +12,7 @@ import { alignRects, type AlignOp } from "./model/stage.ts";
 import { audioProps, clamp, splitAudioProps, splitSpan, stepFrame, type MarkerColor, type Span, type TimelineMarker } from "./model/time.ts";
 import { t as translate } from "./i18n/index.ts";
 import { aiSites, buildPrompt, siteLink, type AiSite } from "./model/ai.ts";
+import { ARTICLE_SIZES, articleCode, articleProjectName, buildArticlePrompt, type Article, type ArticleOptions } from "./model/article.ts";
 import { changedInputs, inputRows, type InputValue } from "./model/inputs.ts";
 import { presetById, presetCode, uniqueName } from "./model/presets.ts";
 import type { AudioEngine, WaveformData } from "./player/audio.ts";
@@ -2033,6 +2034,37 @@ export function createStudio(o: StudioOptions) {
     openUrl(link.href);
   }
 
+  // ---- From an article ----
+
+  /** Copies the prompt that asks an AI assistant to read the article and answer in the Article format. */
+  async function copyArticlePrompt(options: ArticleOptions): Promise<boolean> {
+    try {
+      await copyText(buildArticlePrompt(options));
+      say("promptCopied", "success");
+      return true;
+    } catch (e) {
+      say("editFailed", "error", messageOf(e));
+      return false;
+    }
+  }
+  /**
+   * Makes a project of the Article preset filled with an assistant's answer (already checked), at
+   * the picture and length picked, and opens it. A taken name gets a number. Throws what went wrong.
+   */
+  async function createFromArticle(article: Article, options: ArticleOptions, name?: string): Promise<CompositionInfo | null> {
+    const rate = 30;
+    const source = articleCode(article, { ...ARTICLE_SIZES[options.aspect], fps: rate, durationInFrames: Math.round(options.seconds * rate), language: options.language, credit: options.credit, url: options.url.trim() });
+    const base = name?.trim() || articleProjectName(article);
+    for (let n = 1; ; n++) {
+      try {
+        return await createComposition({ name: n === 1 ? base : `${base}-${n}`, template: "code", code: source, fileName: "scene.ts" });
+      } catch (e) {
+        // A name of the user's own that is taken is theirs to change; a made-up one takes the next number.
+        if (name?.trim() || !(e instanceof ApiError) || e.code !== "project-exists" || n >= 20) throw e;
+      }
+    }
+  }
+
   // ---- Keyframes ----
 
   /** Picks a keyframe: its layer is selected, and the inspector shows the keyframe. */
@@ -2199,6 +2231,8 @@ export function createStudio(o: StudioOptions) {
     promptFor,
     copyPrompt,
     askSite,
+    copyArticlePrompt,
+    createFromArticle,
     start,
     stop,
     open,

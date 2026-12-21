@@ -7,6 +7,11 @@ input props and your request after it. Without the studio, copy it, add your sce
 want, and paste the answer (the whole file, or the reply with its code block) into **New project →
 Paste / Import code**, or save the code as `scene.ts` and run `reel check scene.ts --sheet`.
 
+To make a video from an article instead, use **From article** in the Ask AI panel
+([the studio](studio.md#input-props-presets-and-ask-ai)): its prompt asks an AI assistant to read the
+article at a link and answer in a small JSON format, which the studio turns into a project of the
+Article preset (`apps/studio/src/model/article.ts`).
+
 Its source is `packages/reel/src/shared/prompt.ts` (`REEL_PROMPT` and `buildPrompt`); the agent
 skill keeps the same text in `skills/reel/reference/prompt.md`.
 

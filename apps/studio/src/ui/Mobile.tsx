@@ -105,7 +105,7 @@ function PanelBody(props: CompactProps & { which: PanelName; panelWidth: number;
           <Presets studio={s} width={props.panelWidth} height={h()} ref={(n: HostNode) => props.at("inspector", n)} />
         </Show>
         <Show when={props.which === "ai"}>
-          <AskAI studio={s} width={props.panelWidth} height={h()} onPaste={() => props.open("import-code")} ref={(n: HostNode) => props.at("inspector", n)} />
+          <AskAI studio={s} width={props.panelWidth} height={h()} onPaste={() => props.open("import-code")} onArticle={() => props.open("article")} ref={(n: HostNode) => props.at("inspector", n)} />
         </Show>
         <Show when={props.which === "code"}>
           <CodePane studio={s} width={props.panelWidth} height={h()} ref={(n: HostNode) => props.at("code", n)} />

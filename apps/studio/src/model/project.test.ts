@@ -89,3 +89,11 @@ test("buildCreateRequest builds template and code payloads cleanly", () => {
     fileName: "ai-demo.tsx",
   });
 });
+
+test("the Article template is sent as code: the preset filled with its sample, at the size and length picked", () => {
+  const request = buildCreateRequest({ mode: "template", name: "news", template: "article", width: 1080, height: 1920, fps: 30, durationInFrames: 450, background: "#101014", code: "", language: "vi" });
+  expect(request).toMatchObject({ name: "news", template: "code", fileName: "scene.ts" });
+  expect(request.code).toContain("width: 1080, height: 1920, fps: 30, durationInFrames: 450");
+  expect(request.code).toContain("Vì sao các thành phố trồng thêm cây xanh");
+  expect(request.code).toContain('text: "Nguồn"');
+});

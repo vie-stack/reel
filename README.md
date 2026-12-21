@@ -12,6 +12,9 @@ trang ghép thành một MP4 không mã hoá lại, `--hw`, adapter React `@js-s
 Giai đoạn 4: sẵn sàng ra mắt (render nhanh mặc định, `--deterministic` cho byte giống hệt, check
 `text-covered` và `line-height-small`, trang tài liệu trong [docs/](docs/) — `pnpm docs:check`,
 ví dụ chạy được trong [examples/](examples/), trang benchmark).
+Studio: **Hỏi AI → Từ bài viết** làm video từ đường dẫn một bài viết: studio tạo lời nhắc cho một
+trợ lý AI (studio không tải gì), kiểm tra câu trả lời JSON rồi dựng dự án từ mẫu **Bài viết** (tiêu
+đề, ý chính, biểu đồ, ghi nguồn) — [docs/guides/studio-vi.md](docs/guides/studio-vi.md).
 Tài liệu API đầy đủ: [packages/reel/README.md](packages/reel/README.md). Cấu
 trúc repo và quy tắc cho agent: [AGENTS.md](AGENTS.md). Kết quả đo: [bench/RESULTS.md](bench/RESULTS.md).
 

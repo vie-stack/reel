@@ -147,6 +147,19 @@ giữa. [Studio trực tuyến](#studio-trực-tuyến) cũng ghi chúng vào d�
   chép sẵn để dán; **Chép prompt** chỉ chép. **Dán câu trả lời** mở hộp thoại dự án mới ở thẻ mã:
   dán nguyên câu trả lời, cả tệp hoặc tin nhắn có khối mã. Danh sách trang là một tùy chọn của studio
   (`aiSites` trong `createStudio`), mặc định ChatGPT, Claude, Gemini, Grok, Perplexity và Le Chat.
+- **Từ bài viết** (biểu tượng quả địa cầu ở đầu bảng Hỏi AI, hoặc dòng ở cuối bảng) làm video từ
+  đường dẫn một bài viết. Studio không tải gì cả: ở **1. Lời nhắc**, dán đường dẫn (địa chỉ
+  `http://` hoặc `https://`; địa chỉ khác bị từ chối kèm thông báo), chọn độ dài (15, 30 hoặc 60
+  giây), tỉ lệ (9:16, 16:9, 1:1), số cảnh (tự động hoặc một con số), ngôn ngữ của video (tiếng Anh
+  hoặc tiếng Việt, mặc định theo ngôn ngữ của studio) và có ghi nguồn ở cuối hay không (mặc định
+  có), rồi **Chép lời nhắc** và đưa cho một trợ lý AI đọc được trang web. Lời nhắc chỉ xin một đối
+  tượng JSON (định dạng và ví dụ nằm ngay trong lời nhắc): tiêu đề, các ý chính với câu ngắn, một
+  biểu đồ khi bài có số liệu, tên và địa chỉ của nguồn; nó dặn trợ lý tóm tắt bằng lời của mình,
+  không chép đoạn dài và không dùng hình ảnh hay media của bài. Ở **2. Câu trả lời**, dán nguyên câu
+  trả lời (trong khối ```` ```json ```` hoặc lẫn trong chữ khác); studio kiểm tra, nói rõ chỗ sai khi
+  không phải JSON hoặc sai định dạng, rồi dựng một dự án từ mẫu **Bài viết**: cảnh tiêu đề, mỗi ý
+  hoặc biểu đồ một cảnh, và cảnh cuối ghi "Nguồn", tên trang và địa chỉ. Tiêu đề, phụ đề, màu nhấn
+  và nguồn là prop đầu vào; mỗi cảnh là một sequence riêng, sửa được ngay.
 
 [Studio trực tuyến](#studio-trực-tuyến) cũng làm được tất cả những việc này, ghi vào dự án trong
 trình duyệt.
@@ -164,8 +177,8 @@ bằng bản của bạn. Chưa chọn thì chưa ghi gì.
 Bấm nút **Tạo dự án mới** ngay cạnh danh sách chọn video ở thanh trên cùng (hoặc mở `reel studio`
 trong một thư mục trống):
 
-- **Từ mẫu**: nhập tên thư mục, chọn mẫu khởi đầu (**Thẻ tiêu đề**, **Chuyển động cơ bản**, hoặc
-  **Trống**), độ phân giải (`1920×1080`, `1080×1920`, `1080×1080`, hoặc kích thước chẵn tùy chỉnh),
+- **Từ mẫu**: nhập tên thư mục, chọn mẫu khởi đầu (**Thẻ tiêu đề**, **Chuyển động cơ bản**,
+  **Trống**, hoặc **Bài viết**: mẫu Từ bài viết điền sẵn một bài mẫu), độ phân giải (`1920×1080`, `1080×1920`, `1080×1080`, hoặc kích thước chẵn tùy chỉnh),
   tốc độ khung hình (`24`, `30`, `60`), thời lượng (theo giây hoặc số khung), và màu nền. Studio tạo
   `<tên>/scene.ts`, biên dịch, chạy `reel check` và mở ngay.
 - **Dán / Nhập mã**: dán mã `@js-stack/reel` (ví dụ câu trả lời của chat AI: cả tệp, hoặc tin nhắn

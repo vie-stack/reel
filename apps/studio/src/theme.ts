@@ -11,8 +11,13 @@ import { COARSE } from "./lib/device.ts";
 
 export type ThemeName = "dark" | "light";
 
-/** The interface's type: the system's own sans, then common ones. Canvas text reads the whole list. */
-export const SANS = 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+/**
+ * The interface's web font: tv-ui's app font, Geist 400, which the build ships in `fonts/` and the
+ * start loads under this name before the first frame (`startVieStack`).
+ */
+export const UI_FONT = "Geist";
+/** The interface's type: the web font, then the system's sans for a character it does not have. */
+export const SANS = `${UI_FONT}, ui-sans-serif, system-ui, sans-serif`;
 /** Timecodes, frame numbers, numbers in fields and the code: every digit as wide as the next. */
 export const MONO = '"SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace';
 

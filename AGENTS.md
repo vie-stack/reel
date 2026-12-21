@@ -161,7 +161,9 @@ pnpm bench:reel                                                        # reel's 
   public files from the player's folder, so the static demo shows them too), a preview quality
   (Full, 1/2, 1/4: the player page reads `?scale=` and draws at that renderer ratio; coordinates
   stay the video's), an export dialog with Video, WebM, GIF, PNG frames, Still and Sheet tabs,
-  one blue accent for the selection, a dotted backdrop behind the preview (one live texture), and
+  one blue accent for the selection, a dotted backdrop behind the preview (one live texture), text
+  in tv-ui's web font Geist (`UI_FONT` and `SANS` in `src/theme.ts`; `vite.config.js` preloads the
+  file the build ships and fails the build on a preload of a file it does not have), and
   `MONO` for timecodes, numbers and code, keyframe tracks under a layer's timeline row (diamonds
   that drag, a curve editor in the inspector; `model/keyframes.ts`, `ui/Keyframes.tsx`), and the
   code pane's caret selecting the layer of its line without taking the focus (`itemAtLine`); tv-ui's tokens are in `themes`, the studio's own (`canvas`,

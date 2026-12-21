@@ -271,7 +271,7 @@ const WORDS: Record<ArticleLanguage, { source: string }> = { en: { source: "Sour
 
 /**
  * The start and length of each part (title, scenes, end), in frames: the length shared by weight.
- * Each part but the last runs `overlap` frames into the next, so one fades out as the next fades in.
+ * With `overlap`, each part but the last runs that many frames into the next.
  */
 export function articleTimes(article: Article, video: Pick<ArticleVideo, "durationInFrames" | "credit">, overlap = 0): { from: number; durationInFrames: number }[] {
   const weights = [1.2, ...article.scenes.map((s) => (s.type === "chart" ? 1.4 : s.text ? 1.1 : 0.9)), ...(video.credit ? [0.9] : [])];
@@ -317,7 +317,11 @@ export function articleCode(article: Article, video: ArticleVideo): string {
   for (const key of Object.keys(sizes) as (keyof typeof sizes)[]) sizes[key] = Math.max(sizes[key], least);
   const lh = (size: number) => r(size * 1.2);
   const fade = Math.max(2, r(fps / 3));
-  const times = articleTimes(article, video, fade);
+  const background = video.background ?? "#101014";
+  // The parts follow one another with no overlap: each cut is a dip through the background (below), so the
+  // last part is gone before the next shows and two blocks of text are never on screen together.
+  const times = articleTimes(article, video);
+  const cuts = times.slice(1).map((t) => t.from);
   const site = article.source?.name ?? siteOf(article.source?.url ?? video.url ?? "");
   const url = article.source?.url ?? video.url ?? "";
   // The address as the credit writes it: without its scheme, cut so it fits one line.
@@ -326,8 +330,9 @@ export function articleCode(article: Article, video: ArticleVideo): string {
   const words = WORDS[video.language];
   const indent = (text: string, by: string) => text.replace(/^(?=.)/gm, by);
 
-  // In over `fade` frames, and out over the last `fade`, while the next part comes in: a cross-fade.
-  const alpha = (d: number, delay = 0) => `interpolate(local, [${delay}, ${delay + fade}, ${d - fade}, ${d}], [0, 1, 1, 0])`;
+  // The title's texts come in over `fade` frames from the first frame. Every later part comes in and
+  // leaves under the dip at its cuts (below), so its texts keep a full alpha and only slide in.
+  const alpha = () => `interpolate(local, [0, ${fade}], [0, 1])`;
 
   const parts: string[] = [];
   // The title: the site above it (with the credit), the title, the subtitle under it and an accent bar.
@@ -347,7 +352,7 @@ ${indent(
     `const ys = block.items.map((b) => b.y);`,
     `return (local) => {`,
     `  const move = interpolate(spring({ frame: local, fps: ${fps}, config: { damping: 200 } }), [0, 1], [${r(48 * k)}, 0]);`,
-    ...items.map((name, i) => `  ${name}.y = ys[${i}] + move;\n  ${name}.alpha = ${alpha(d)};`),
+    ...items.map((name, i) => `  ${name}.y = ys[${i}] + move;\n  ${name}.alpha = ${alpha()};`),
     `  bar.w = interpolate(local, [${r(fade / 2)}, ${fade * 3}], [0, ${r(160 * k)}], { easing: Easing.out(Easing.cubic) });`,
     `};`,
   ]
@@ -368,8 +373,7 @@ ${indent(
       parts.push(`// ${name}: a chart.
 stage.sequence({ from: ${t.from}, durationInFrames: ${d} }, (s) => {
   const heading = s.node({ name: ${q(`${name} heading`)}, w: ${textW}, text: ${q(scene.title)}, fontSize: ${sizes.chart}, lineHeight: ${lh(sizes.chart)}, fontWeight: 800, wrap: true, maxLines: 2, color: "#ffffff" });
-  // The bars cross the last part's texts only while it fades out: meant (allowOverlap).
-  const group = s.node({ name: ${q(`${name} chart`)}, w: ${textW}, h: ${chartH}, allowOverlap: true });
+  const group = s.node({ name: ${q(`${name} chart`)}, w: ${textW}, h: ${chartH} });
   const chart = barChart(s, {
     name: ${q(name)},
     w: ${textW}, h: ${chartH},
@@ -383,9 +387,7 @@ stage.sequence({ from: ${t.from}, durationInFrames: ${d} }, (s) => {
   const ys = block.items.map((b) => b.y);
   return (local) => {
     heading.y = ys[0] + interpolate(spring({ frame: local, fps: ${fps}, config: { damping: 200 } }), [0, 1], [${r(40 * k)}, 0]);
-    heading.alpha = ${alpha(d)};
     group.y = ys[1];
-    group.alpha = ${alpha(d)};
   };
 });`);
       return;
@@ -394,8 +396,7 @@ stage.sequence({ from: ${t.from}, durationInFrames: ${d} }, (s) => {
     const items = ["index", "heading", scene.text ? "body" : ""].filter(Boolean);
     parts.push(`// ${name}: a key point.
 stage.sequence({ from: ${t.from}, durationInFrames: ${d} }, (s) => {
-  // The rule crosses the last part's texts only while it fades out: meant (allowOverlap).
-  const rule = s.node({ name: ${q(`${name} rule`)}, x: ${M}, w: ${r(6 * k)}, h: 0, color: props.accent, allowOverlap: true });
+  const rule = s.node({ name: ${q(`${name} rule`)}, x: ${M}, w: ${r(6 * k)}, h: 0, color: props.accent });
   const index = s.node({ name: ${q(`${name} number`)}, w: ${textW}, text: ${q(number)}, fontSize: ${sizes.small}, lineHeight: ${lh(sizes.small)}, fontWeight: 700, color: props.accent });
   const heading = s.node({ name: ${q(`${name} heading`)}, w: ${textW - r(32 * k)}, text: ${q(scene.heading)}, fontSize: ${sizes.heading}, lineHeight: ${lh(sizes.heading)}, fontWeight: 800, wrap: true, maxLines: 3, color: "#ffffff" });${
     scene.text
@@ -406,9 +407,8 @@ stage.sequence({ from: ${t.from}, durationInFrames: ${d} }, (s) => {
   const ys = block.items.map((b) => b.y);
   rule.y = block.y;
   return (local) => {
-${items.map((item, i) => `    ${item}.y = ys[${i}] + interpolate(spring({ frame: local - ${i * 3}, fps: ${fps}, config: { damping: 200 } }), [0, 1], [${r(40 * k)}, 0]);\n    ${item}.alpha = ${alpha(d, i * 3)};`).join("\n")}
+${items.map((item, i) => `    ${item}.y = ys[${i}] + interpolate(spring({ frame: local - ${i * 3}, fps: ${fps}, config: { damping: 200 } }), [0, 1], [${r(40 * k)}, 0]);`).join("\n")}
     rule.h = interpolate(local, [0, ${fade * 2}], [0, block.h], { easing: Easing.out(Easing.cubic) });
-    rule.alpha = ${alpha(d)};
   };
 });`);
   });
@@ -425,7 +425,7 @@ stage.sequence({ from: ${t.from}, durationInFrames: ${d} }, (s) => {
   const block = stack(s, [${items.join(", ")}], { x: ${M}, gap: ${r(20 * k)}, centerOn: { x: 0, y: 0, w: ${W}, h: ${H} } });
   const ys = block.items.map((b) => b.y);
   return (local) => {
-${items.map((item, i) => `    ${item}.y = ys[${i}] + interpolate(spring({ frame: local - ${i * 3}, fps: ${fps}, config: { damping: 200 } }), [0, 1], [${r(32 * k)}, 0]);\n    ${item}.alpha = interpolate(local, [${i * 3}, ${i * 3 + fade}], [0, 1]);`).join("\n")}
+${items.map((item, i) => `    ${item}.y = ys[${i}] + interpolate(spring({ frame: local - ${i * 3}, fps: ${fps}, config: { damping: 200 } }), [0, 1], [${r(32 * k)}, 0]);`).join("\n")}
   };
 });`);
   }
@@ -449,15 +449,19 @@ ${items.map((item, i) => `    ${item}.y = ys[${i}] + interpolate(spring({ frame:
 ${imports.join("\n")}
 
 export default defineComposition({
-  width: ${W}, height: ${H}, fps: ${fps}, durationInFrames: ${video.durationInFrames}, background: ${q(video.background ?? "#101014")},
+  width: ${W}, height: ${H}, fps: ${fps}, durationInFrames: ${video.durationInFrames}, background: ${q(background)},
   props: ${JSON.stringify(props, null, 4).replace(/\n}$/, "\n  }")},
   schema: { ${schema} },
   setup(stage, props) {
 ${indent(parts.join("\n\n"), "    ")}
 
+    // Each cut dips through the background: the last part fades out whole before the next one shows.
+    const cuts = ${JSON.stringify(cuts)};
+    const dip = stage.cover(${q(background)});
     // The picture fades to black at the very end.
     const black = stage.cover("#000000");
     return (frame) => {
+      dip.alpha = Math.max(...cuts.map((cut) => interpolate(frame, [cut - ${fade}, cut, cut + ${fade}], [0, 1, 0])));
       black.alpha = interpolate(frame, [${video.durationInFrames - 1 - fade}, ${video.durationInFrames - 1}], [0, 1]);
     };
   },

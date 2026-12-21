@@ -85,8 +85,10 @@ test("texts are cleaned and cut short, and a source address that is not http(s) 
   expect(p.article.source).toBeUndefined();
 });
 
-test("the parts share the length, each running into the next for its fade", () => {
+test("the parts share the length one after another, or each running into the next by an overlap", () => {
   const article = SAMPLE_ARTICLE.en;
+  const cut = articleTimes(article, { durationInFrames: 900, credit: true });
+  for (let i = 1; i < cut.length; i++) expect(cut[i - 1]!.from + cut[i - 1]!.durationInFrames).toBe(cut[i]!.from);
   const times = articleTimes(article, { durationInFrames: 900, credit: true }, 10);
   expect(times).toHaveLength(article.scenes.length + 2);
   expect(times[0]!.from).toBe(0);
@@ -111,6 +113,13 @@ test("the Article preset writes a whole composition: a sequence per part, the ch
   expect(code).toContain('text: "Nguồn"');
   expect(code).toContain('"url": "news.example.org/story/42"');
   expect(code).not.toContain("Math.random");
+  // No two parts at once: they follow one another, and each cut dips through the background, so the
+  // last part's texts are gone before the next part's show; no overlap left to excuse.
+  const froms = [...code.matchAll(/stage\.sequence\(\{ from: (\d+), durationInFrames: (\d+) \}/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+  for (let i = 1; i < froms.length; i++) expect(froms[i - 1]![0] + froms[i - 1]![1]).toBe(froms[i]![0]);
+  expect(code).toContain(`const cuts = ${JSON.stringify(froms.slice(1).map(([from]) => from))};`);
+  expect(code).toContain('const dip = stage.cover("#101014");');
+  expect(code).not.toContain("allowOverlap");
   // Without the credit: no closing part, no source props; no chart, no chart import.
   const plain = articleCode({ title: "T", scenes: [{ type: "point", heading: "H" }] }, { width: 1920, height: 1080, fps: 30, durationInFrames: 300, language: "en", credit: false });
   expect(plain).not.toContain("credit");

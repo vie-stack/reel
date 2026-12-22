@@ -18,7 +18,7 @@ the code pane's caret selecting its layer. Studio phase 4: input props (`props` 
 a preset library (title, lower third, chart, highlight, subtitles, transitions) inserted as reel
 code, and an Ask AI panel built on one standard prompt (`src/shared/prompt.ts`), whose **From
 article** makes a video from an article's link: a prompt for an AI assistant (the studio fetches
-nothing), its JSON answer checked and built into the Article preset (`src/model/article.ts`). The online studio: the static build runs every feature in the browser (projects in IndexedDB or a folder, a WASM compiler, WebCodecs export), with no server. Studio on phones and tablets: a phone layout (stage on top, a compact timeline, a bottom tab bar opening panels as bottom sheets) and a tablet layout (stage left, one panel column right), touch sizes and gestures, the keyboard and safe areas, sharing exports, and an installable, offline web app. Numbers: `bench/RESULTS.md`. Full API reference:
+nothing), its JSON answer checked and built into the Article preset (`src/model/article.ts`). The online studio: the static build runs every feature in the browser (projects in IndexedDB or a folder, a WASM compiler, WebCodecs export), with no server. Studio on phones and tablets: a phone layout (stage on top, a playback bar for one thumb with a full-width scrubber and a Tools sheet, the timeline or a panel in its place, a bottom tab bar), a layout for a phone held sideways (stage left, tabs and panels on the side) and a tablet layout (stage left, one panel column right under two rows of tabs), every control on their bars at least 44 px, touch sizes and gestures, the keyboard and safe areas, sharing exports, and an installable, offline web app. Numbers: `bench/RESULTS.md`. Full API reference:
 `packages/reel/README.md`.
 
 ## Layout
@@ -41,7 +41,7 @@ nothing), its JSON answer checked and built into the Article preset (`src/model/
 | `packages/reel/src/charts.ts` | `@js-stack/reel/charts`: `barChart`, `lineChart`, `pieChart` (reel nodes and svg shapes, grow-in by frame) |
 | `packages/reel/src/transitions.ts`, `src/solid/transitions.ts`, `src/react/transitions.ts` | `@js-stack/reel/transitions` (`transitionSeries`, `fade`, `crossfade`, `slide`, `wipe`, the pure arithmetic) and `<TransitionSeries>` for Solid and React |
 | `packages/reel/src/react.ts`, `src/react/` | `@js-stack/reel/react`: `defineReactComposition` (a react-reconciler host), the same hooks and components as Solid; its JSX runtime |
-| `apps/studio/` | The app `reel studio` serves, drawn with tv-ui: `src/main.tsx` (the only file that names the adapter and renderer), `src/studio.ts` (state and every action: multi-select, track lock/mute, markers, split, audio volume/mute, safe area), `src/model/` (pure logic: stage snap/resize/align, timeline, scene, props, history, tokens), `src/player/` (the hidden player frame, live texture, and Web Audio synced playback + waveform extractor), `src/ui/` (the panels; beside the inspector `Inputs.tsx`, `Presets.tsx`, `AskAI.tsx`; `Busy.tsx`: `BusyButton` and `Working`, what a running action shows), `src/model/presets.ts` (each preset's code), `src/model/article.ts` and `src/ui/Article.tsx` (From article: the prompt, the answer's parser, the Article preset's code, the dialog; also the new project dialog's **Article** template), `src/model/ai.ts` (the AI sites, `aiSites` option), `scripts/presets.ts` (`pnpm studio:presets`: the presets' thumbnails in `public/presets/`, rendered by reel), `src/api/browser/` and `src/sw/` (the static build's browser backend and service worker), `src/ui/Projects.tsx` (its projects), `src/lib/github.ts` (a project pulled from a GitHub address, in both studios), `src/lib/gallery.ts` and `src/ui/Gallery.tsx` (the gallery, `vie-stack/reel-gallery` by default or `?gallery=`, and sharing to it), `src/i18n/` (English and Vietnamese), `src/model/layout.ts` (the phone and tablet layouts, the keyboard inset, the pixel ratio cap, the pinch: pure), `src/lib/device.ts` (the coarse pointer, the safe area, the on-screen keyboard, the stage that follows them), `src/ui/Mobile.tsx` (`PhoneShell`, `TabletShell`, the tab bar and panel tabs), `src/ui/LayerMenu.tsx` (the layer menu of a long press or a right click), `scripts/icons.ts` (`pnpm studio:icons`: the installed app's icons in `public/icons/`) |
+| `apps/studio/` | The app `reel studio` serves, drawn with tv-ui: `src/main.tsx` (the only file that names the adapter and renderer), `src/studio.ts` (state and every action: multi-select, track lock/mute, markers, split, audio volume/mute, safe area), `src/model/` (pure logic: stage snap/resize/align, timeline, scene, props, history, tokens), `src/player/` (the hidden player frame, live texture, and Web Audio synced playback + waveform extractor), `src/ui/` (the panels; beside the inspector `Inputs.tsx`, `Presets.tsx`, `AskAI.tsx`; `Busy.tsx`: `BusyButton` and `Working`, what a running action shows), `src/model/presets.ts` (each preset's code), `src/model/article.ts` and `src/ui/Article.tsx` (From article: the prompt, the answer's parser, the Article preset's code, the dialog; also the new project dialog's **Article** template), `src/model/ai.ts` (the AI sites, `aiSites` option), `scripts/presets.ts` (`pnpm studio:presets`: the presets' thumbnails in `public/presets/`, rendered by reel), `src/api/browser/` and `src/sw/` (the static build's browser backend and service worker), `src/ui/Projects.tsx` (its projects), `src/lib/github.ts` (a project pulled from a GitHub address, in both studios), `src/lib/gallery.ts` and `src/ui/Gallery.tsx` (the gallery, `vie-stack/reel-gallery` by default or `?gallery=`, and sharing to it), `src/i18n/` (English and Vietnamese), `src/model/layout.ts` (the phone, sideways phone and tablet layouts, the keyboard inset, the pixel ratio cap, the pinch: pure), `src/lib/device.ts` (the coarse pointer, the safe area, the on-screen keyboard, the stage that follows them), `src/ui/Mobile.tsx` (`PhoneShell`, `LandscapeShell`, `TabletShell`, the tab bar and panel tabs), `src/ui/Playback.tsx` (their playback bar: the scrubber, play, Tools and its sheet), `src/ui/LayerMenu.tsx` (the layer menu of a long press or a right click), `scripts/icons.ts` (`pnpm studio:icons`: the installed app's icons in `public/icons/`) |
 | `vendor/tv-ui/` | tv-ui as a git submodule, run from source, with its own pinned renderer in `vendor/stack`. Do not edit it here: change tv-ui in its repository and move the pin |
 | `packages/reel/src/studio/protocol.ts`, `ui.ts`, `frame.ts` | The shared studio protocol (`SceneSnapshot`, `StudioCommand`, `PlayerMessage`), the page of `reel preview`, and the player frame (`inspect`, transient `override`, surface `capture`, `window.__reelPlayer`) |
 | `packages/reel/src/shared` | Code both sides use: codec string, `splitFrames`, `sheetFrames` |
@@ -193,12 +193,20 @@ pnpm bench:reel                                                        # reel's 
   Compare screenshots with the existing screens (desktop and a 390x844 phone) before a PR.
   Its browser test is `packages/reel/test/studio-app.test.ts`; `pnpm test` skips it when the app is
   not built.
-  **Phones and tablets.** The same build lays out by the stage's width (`formFactor`: phone under
-  600, tablet to 1024, desktop above; `Shell.tsx` picks `PhoneShell`, `TabletShell` or the desktop
-  panes) and sizes for a finger where `(pointer: coarse)` matches (`TOUCH` in `theme.ts`: a compact
-  density a step above the desktop's, 32px rows, controls and icon buttons, `metrics.icon`,
-  `metrics.tabBar`; a finger's target comes from tv-ui's touch reach, a tap within 12px of a control
-  pressing it unless a disabled one is nearer, never from padding). A dialog's body scrolls when its
+  **Phones and tablets.** The same build lays out by the stage's width and height (`formFactor`:
+  phone under 600 wide, landscape (a phone held sideways) to 1024 wide when under 600 tall and wider
+  than tall, tablet to 1024, desktop above; `Shell.tsx` picks `PhoneShell`, `LandscapeShell`,
+  `TabletShell` or the desktop panes). Their bars are for one thumb: the playback bar
+  (`ui/Playback.tsx`: a full-width scrubber, a large Play between the frame steps, Loop, and Tools,
+  a sheet with the rest of the desktop's transport), the tab bar (Timeline, Layers, Inputs, Presets,
+  Ask AI, Code: a panel shows in the timeline's place, never over the picture), and every control
+  on them, the top bar and the tablet's two rows of panel tabs at least 44px (`metrics.target`;
+  `fingerTheme`, the theme with `spacing.xs` grown, around them). Elsewhere it sizes for a finger
+  where `(pointer: coarse)` matches (`TOUCH` in `theme.ts`: a compact density a step above the
+  desktop's, 32px rows, controls and icon buttons in panels, `metrics.icon`, 40px tracks; a finger's
+  target there comes from tv-ui's touch reach, a tap within 12px of a control pressing it unless a
+  disabled one is nearer, never from padding). On a phone, a panel open with the keyboard up folds
+  the preview and the playback bar away. A dialog's body scrolls when its
   panel would not fit the screen (`useDialogFit`'s `fits` and `layout` in `ui/Dialogs.tsx`; docked on
   touch, no eased `dialogResize`, whose cap would hide the height it measures), and the side pane
   keeps room for its tabs and its header's tools (`headerTabsRoom` in `ui/parts.tsx`). `followDevice()`
@@ -225,8 +233,12 @@ pnpm bench:reel                                                        # reel's 
   A finished export on touch waits in the export dialog for **Share** (`navigator.share` with the
   file) or **Save to device** (`lib/download.ts`). Nothing in it is a native API, so a native web
   view shell can load the same build. Its browser test is `packages/reel/test/studio-mobile.test.ts`
-  (390x844, 844x390 and 820x1180 with touch events: taps beside compact controls, a Select and the close button in a dialog, a dialog's body swiped with its footer in view); `window.__studioViews` and `window.__studioTimeline`
-  tell it where the preview's view, the timeline's clips and keyframes are.
+  (390x844, 360x780, 844x390 and 820x1180 with touch events: every control on the bars 44px or more
+  and inside the window, no sideways scroll, the scrubber, the Tools sheet, panels in the timeline's
+  place, the keyboard, a Select and the close button in a dialog, a dialog's body swiped with its
+  footer in view); `window.__studioViews` and `window.__studioTimeline` tell it where the preview's
+  view, the timeline's clips and keyframes are, and `window.__studioTargets()` lists every enabled
+  control with its label and box.
   **Static studio.** `pnpm build:studio:static` (`apps/studio/scripts/static.ts`; `--base`, `--out`,
   paths, default the examples and the bench scenes) builds the app with `VITE_REEL_STATIC=1` and
   `REEL_STUDIO_BASE=/reel-studio/`, runs a `reel studio` and a headless Chrome once, and writes each

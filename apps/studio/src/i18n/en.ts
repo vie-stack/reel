@@ -546,6 +546,19 @@ export const en = {
   github_tooBig: "Too big to import",
   github_rateLimit: "GitHub's limit of 60 requests an hour without signing in is used up. Try again after {{time}}.",
   github_later: "an hour",
+  // The playback bar and its tools on a phone and a tablet.
+  playhead: "Playhead",
+  tools: "Tools",
+  tool_safeArea: "Safe area",
+  tool_snapping: "Snapping",
+  tool_split: "Split",
+  tool_marker: "Marker",
+  tool_start: "Start",
+  tool_end: "End",
+  tool_sound: "Sound",
+  tool_soundOn: "Sound on",
+  tool_soundOff: "Sound off",
+  tab_timeline: "Timeline",
 } as const;
 
 export type MessageKey = keyof typeof en;

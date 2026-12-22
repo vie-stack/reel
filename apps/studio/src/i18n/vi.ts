@@ -548,4 +548,17 @@ export const vi: Record<MessageKey, string> = {
   github_tooBig: "Quá lớn để nhập",
   github_rateLimit: "Đã hết giới hạn 60 yêu cầu mỗi giờ của GitHub khi chưa đăng nhập. Hãy thử lại sau {{time}}.",
   github_later: "một giờ",
+  // The playback bar and its tools on a phone and a tablet.
+  playhead: "Đầu phát",
+  tools: "Công cụ",
+  tool_safeArea: "Vùng an toàn",
+  tool_snapping: "Bắt dính",
+  tool_split: "Cắt đôi",
+  tool_marker: "Dấu mốc",
+  tool_start: "Đầu",
+  tool_end: "Cuối",
+  tool_sound: "Âm thanh",
+  tool_soundOn: "Có tiếng",
+  tool_soundOff: "Tắt tiếng",
+  tab_timeline: "Thời gian",
 };

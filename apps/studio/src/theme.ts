@@ -8,6 +8,7 @@ import { liveTheme } from "@tv-ui/component/theme/live";
 import type { Color } from "@tv-ui/base";
 import { stored } from "./lib/cell.ts";
 import { COARSE } from "./lib/device.ts";
+import { TOUCH_TARGET } from "./model/layout.ts";
 
 export type ThemeName = "dark" | "light";
 
@@ -211,14 +212,35 @@ export const metrics = {
   /** An icon button's side (its glyph is 60% of it). */
   icon: TOUCH ? TOUCH_CONTROL : 26,
   /** The phone's bottom tab bar (above the home bar's inset). */
-  tabBar: 52,
+  tabBar: 56,
+  /**
+   * The least side of a control on a phone's or a tablet's bars (the top bar, the playback bar, the
+   * tabs): a finger's target, with no help from the tap's reach.
+   */
+  target: TOUCH_TARGET,
+  /** The top bar of a phone or a tablet: a finger's controls with 2 pixels above and below. */
+  compactTop: TOUCH_TARGET + 4,
+  /** The phone's and the tablet's play button, a step larger than the controls around it. */
+  play: 52,
+  /** The phone's and the tablet's playback bar: the scrubber's row over the buttons' row. */
+  playback: TOUCH_TARGET + 52 + 8,
+  /** A phone held sideways: the playback bar in one row. */
+  playbackRow: 52,
+  /** The playback bar's time: seven monospaced digits and colons. */
+  clock: 66,
+  /** An icon over its name: the tab bars' tabs and the tools' buttons. */
+  tabIcon: 22,
+  /** The tools sheet's content (three headings, the quality tabs, four rows of buttons and the gaps) and its pill, title and padding. */
+  tools: 470,
+  sheetChrome: 110,
   /** An asset row (two lines). */
   assetRow: TOUCH ? 44 : 38,
   /** The square picture at the start of an asset row. */
   assetThumb: TOUCH ? 34 : 30,
   /** The timeline's ruler and one of its tracks. */
   ruler: TOUCH ? 26 : 24,
-  track: TOUCH ? TOUCH_CONTROL : 26,
+  /** Under a finger a track is 40 tall, so its row of buttons and its clips are close to a finger's target. */
+  track: TOUCH ? 40 : 26,
   /** The grab area of a splitter; its line is LINE wide in the middle. */
   splitter: 5,
   /** A dialog's width and its padding. */
@@ -307,6 +329,19 @@ export const themeName = stored<ThemeName>("reel-studio.theme", "dark", isTheme)
  * recolors the app in place and keeps its state. Read tokens where they draw, never into a `const`.
  */
 export const studioTheme: ThemeTokens = liveTheme(() => themes[themeName()]);
+
+/**
+ * A theme's controls a finger's size: the same tokens, with `spacing.xs` (a control's padding above
+ * and below its line) grown so a button, a tab and a select are `TOUCH_TARGET` (44) tall.
+ */
+const fingered = (theme: ThemeTokens): ThemeTokens => ({ ...theme, spacing: { ...theme.spacing, xs: (TOUCH_TARGET - theme.typography.sm.lineHeight) / 2 } });
+const fingerThemes: Record<ThemeName, ThemeTokens> = { dark: fingered(studioDarkTheme), light: fingered(studioLightTheme) };
+
+/**
+ * The theme a phone's and a tablet's bars draw in (a `ThemeProvider` around them): every control a
+ * finger's size. Live as {@link studioTheme} is.
+ */
+export const fingerTheme: ThemeTokens = liveTheme(() => fingerThemes[themeName()]);
 
 const liveLook: StudioLook = liveTheme(() => looks[themeName()]);
 

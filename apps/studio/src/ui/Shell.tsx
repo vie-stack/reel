@@ -23,7 +23,7 @@ import { Inputs } from "./Inputs.tsx";
 import { Presets } from "./Presets.tsx";
 import { Layers, removeSelected } from "./Layers.tsx";
 import { createLayerMenu } from "./LayerMenu.tsx";
-import { isPanel, PhoneShell, TabletShell, type PanelName } from "./Mobile.tsx";
+import { isPanel, LandscapeShell, PhoneShell, TabletShell, type PanelName } from "./Mobile.tsx";
 import { HeaderSpace, HeaderTabs, headerTabsRoom, Note, Split } from "./parts.tsx";
 import { Preview } from "./Preview.tsx";
 import { createTimelineView, Timeline, zoomTimeline } from "./Timeline.tsx";
@@ -66,16 +66,17 @@ export function Shell(props: { studio: Studio; screen: Screen; device: Device })
 
   const W = () => viewport().width;
   const H = () => viewport().height - TOP - 1;
-  // A phone (under 600 wide) and a tablet (to 1024) get their own layouts (ui/Mobile.tsx).
-  const form = createMemo(() => formFactor(W()));
-  /** The panel a phone's sheet shows (null: closed) and a tablet's column; kept for the next visit on a tablet. */
+  // A phone (under 600 wide), a phone held sideways (to 1024 wide, under 600 tall) and a tablet (to
+  // 1024) get their own layouts (ui/Mobile.tsx).
+  const form = createMemo(() => formFactor(W(), viewport().height));
+  /** The panel a phone shows in the timeline's place (null: the timeline) and a tablet's column; kept for the next visit on a tablet. */
   const panel = stored<PanelName | null>("reel-studio.panel", null, (v): v is PanelName | null => v === null || isPanel(v));
-  // Opened on a phone, the sheet starts closed; a tablet's column shows layers until one is picked.
-  if (untrack(form) === "phone") panel.set(null);
+  // Opened on a phone, it starts on the timeline; a tablet's column shows layers until one is picked.
+  if (untrack(form) === "phone" || untrack(form) === "landscape") panel.set(null);
   else if (untrack(form) === "tablet" && panel.now() === null) panel.set("layers");
   // For the end-to-end tests: where the picture and the timeline are (a pinch, a pan), the form,
   // and the panel a phone's sheet or a tablet's column shows.
-  Object.assign(globalThis, { __studioViews: { preview: view, timeline, panel, form: () => formFactor(untrack(viewport).width), dialog, setDialog } });
+  Object.assign(globalThis, { __studioViews: { preview: view, timeline, panel, form: () => formFactor(untrack(viewport).width, untrack(viewport).height), dialog, setDialog } });
   const layerMenu = createLayerMenu(s, () => {
     if (untrack(form) !== "desktop") panel.set("code");
   });
@@ -294,7 +295,14 @@ export function Shell(props: { studio: Studio; screen: Screen; device: Device })
           fallback={
             <Show
               when={form() === "phone"}
-              fallback={<TabletShell studio={s} screen={props.screen} device={props.device} view={view} timeline={timeline} width={W()} height={viewport().height} open={setDialog} panel={panel} at={at} />}
+              fallback={
+                <Show
+                  when={form() === "landscape"}
+                  fallback={<TabletShell studio={s} screen={props.screen} device={props.device} view={view} timeline={timeline} width={W()} height={viewport().height} open={setDialog} panel={panel} at={at} />}
+                >
+                  <LandscapeShell studio={s} screen={props.screen} device={props.device} view={view} timeline={timeline} width={W()} height={viewport().height} open={setDialog} panel={panel} at={at} />
+                </Show>
+              }
             >
               <PhoneShell studio={s} screen={props.screen} device={props.device} view={view} timeline={timeline} width={W()} height={viewport().height} open={setDialog} panel={panel} at={at} />
             </Show>

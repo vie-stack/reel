@@ -4,19 +4,26 @@
 // and the device's reading of the browser (lib/device.ts) use them, and the tests check them alone.
 import { clamp } from "./time.ts";
 
-/** Phone: one column with the panels in bottom sheets. Tablet: the stage and one panel column. Desktop: every pane. */
-export type FormFactor = "phone" | "tablet" | "desktop";
+/**
+ * Phone: one column, a panel in place of the timeline. Landscape: a phone held sideways (or any
+ * short window up to a tablet's width), the stage on the left and the panels beside it. Tablet: the
+ * stage and one panel column. Desktop: every pane.
+ */
+export type FormFactor = "phone" | "landscape" | "tablet" | "desktop";
 
 /** Below this width (CSS pixels) the studio is a phone's. */
 export const PHONE_MAX = 600;
 /** Up to this width (inclusive) it is a tablet's; wider is the desktop's. */
 export const TABLET_MAX = 1024;
+/** Under this height (CSS pixels) a window wider than it is tall, up to a tablet's width, is a phone held sideways. */
+export const LANDSCAPE_MAX_HEIGHT = 600;
 /** The least size of anything a finger presses, in CSS pixels. */
 export const TOUCH_TARGET = 44;
 
-export function formFactor(width: number): FormFactor {
+/** The layout a window takes, from its width and (for a phone held sideways) its height. */
+export function formFactor(width: number, height = Infinity): FormFactor {
   if (width < PHONE_MAX) return "phone";
-  if (width <= TABLET_MAX) return "tablet";
+  if (width <= TABLET_MAX) return height < LANDSCAPE_MAX_HEIGHT && width > height ? "landscape" : "tablet";
   return "desktop";
 }
 
@@ -47,36 +54,78 @@ export interface Bars {
 export interface PhoneLayout {
   top: Rect;
   preview: Rect;
+  /** The playback bar: the scrubber and the buttons under it. */
   transport: Rect;
-  timeline: Rect;
+  /** The timeline, or the panel a tab shows in its place. */
+  body: Rect;
   tabs: Rect;
-  /** The height of a bottom sheet over it. */
-  sheet: number;
 }
 
-/** The least height the phone's timeline keeps, so one track and the ruler show. */
+/** The least height the phone's timeline (or panel) keeps, so one track and the ruler show. */
 export const PHONE_TIMELINE_MIN = 96;
 
 /**
  * A phone's column: the top bar, the picture as wide as the screen (as tall as its shape asks, but
- * never more than half the room), the transport, the timeline in what is left, and the tab bar on
- * the bottom inset. `height` is what the keyboard leaves.
+ * never more than half the room), the playback bar, the timeline or a panel in what is left, and the
+ * tab bar on the bottom inset. `height` is what the keyboard leaves. While text is typed in a panel
+ * (`typing`) the picture and the playback bar fold away, so the field and the keyboard both show.
  */
-export function phoneLayout(width: number, height: number, aspect: number, bars: Bars, insets: Insets = NO_INSETS): PhoneLayout {
+export function phoneLayout(width: number, height: number, aspect: number, bars: Bars, insets: Insets = NO_INSETS, typing = false): PhoneLayout {
   const w = Math.max(0, width - insets.left - insets.right);
   const x = insets.left;
   const top: Rect = { x, y: insets.top, width: w, height: bars.top };
   const tabsHeight = bars.tabs + insets.bottom;
   const tabs: Rect = { x: 0, y: height - tabsHeight, width, height: tabsHeight };
-  const room = Math.max(0, tabs.y - (top.y + top.height + 1) - bars.transport - 1);
+  const below = top.y + top.height + 1;
+  if (typing) {
+    const preview: Rect = { x, y: below, width: w, height: 0 };
+    const transport: Rect = { x, y: below, width: w, height: 0 };
+    return { top, preview, transport, body: { x, y: below, width: w, height: Math.max(0, tabs.y - below - 1) }, tabs };
+  }
+  const room = Math.max(0, tabs.y - below - bars.transport - 1);
   const wanted = Math.round(w / (aspect > 0 ? aspect : 16 / 9)) + 24;
-  const previewHeight = Math.round(clamp(wanted, Math.min(120, room), Math.max(Math.min(120, room), Math.min(room - PHONE_TIMELINE_MIN, room * 0.55))));
-  const preview: Rect = { x, y: top.y + top.height + 1, width: w, height: previewHeight };
+  const least = Math.min(120, room);
+  const previewHeight = Math.round(clamp(wanted, least, Math.max(least, Math.min(room - PHONE_TIMELINE_MIN, room * 0.55))));
+  const preview: Rect = { x, y: below, width: w, height: previewHeight };
   const transport: Rect = { x, y: preview.y + preview.height, width: w, height: bars.transport };
-  const timelineY = transport.y + transport.height + 1;
-  const timeline: Rect = { x, y: timelineY, width: w, height: Math.max(0, tabs.y - timelineY - 1) };
-  const sheet = Math.round(clamp(height * 0.62, Math.min(240, height), Math.max(0, height - insets.top - 48)));
-  return { top, preview, transport, timeline, tabs, sheet };
+  const bodyY = transport.y + transport.height + 1;
+  const body: Rect = { x, y: bodyY, width: w, height: Math.max(0, tabs.y - bodyY - 1) };
+  return { top, preview, transport, body, tabs };
+}
+
+export interface LandscapeLayout {
+  /** The stage column on the left: the top bar, the picture and the playback bar in one row under it. */
+  top: Rect;
+  preview: Rect;
+  transport: Rect;
+  /** The column on the right: a row of tabs over the timeline or a panel. */
+  tabs: Rect;
+  panel: Rect;
+}
+
+/** The side column of a phone held sideways: 42% of the width, never under 300 or over 420. */
+export const landscapePanelWidth = (width: number) => Math.round(clamp(width * 0.42, 300, 420));
+
+/**
+ * A phone held sideways: the picture takes the height on the left (under the top bar, over a
+ * one-row playback bar), and the timeline and the panels take the side, under a row of tabs, so
+ * nothing covers the picture. The safe area's sides (a notch) are left out.
+ */
+export function landscapeLayout(width: number, height: number, bars: Bars, insets: Insets = NO_INSETS): LandscapeLayout {
+  const x = insets.left;
+  const w = Math.max(0, width - insets.left - insets.right);
+  const y = insets.top;
+  const h = Math.max(0, height - insets.top - insets.bottom);
+  const side = Math.min(landscapePanelWidth(w), Math.max(0, w - 240));
+  const stage = w - side - 1;
+  const top: Rect = { x, y, width: stage, height: bars.top };
+  const transport: Rect = { x, y: y + h - bars.transport, width: stage, height: bars.transport };
+  const previewY = top.y + top.height + 1;
+  const preview: Rect = { x, y: previewY, width: stage, height: Math.max(0, transport.y - previewY) };
+  const sideX = x + stage + 1;
+  const tabs: Rect = { x: sideX, y, width: side, height: bars.tabs };
+  const panelY = y + bars.tabs + 1;
+  return { top, preview, transport, tabs, panel: { x: sideX, y: panelY, width: side, height: Math.max(0, y + h - panelY) } };
 }
 
 export interface TabletLayout {

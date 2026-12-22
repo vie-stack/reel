@@ -718,6 +718,48 @@ export default defineComposition({
     await inPage("shortcuts dialog closed by drag", `!(${dialogOpenExpr})`);
   });
 
+  it("a dialog is as tall as its content, and its scrolling body keeps the bar off it", async () => {
+    // The shortcuts' body, the front-most control of that name (the top bar's button is the other),
+    // and the bottom of the text it draws.
+    const measure = async () => {
+      await wait(500);
+      return page.evaluate<{ body: { x: number; y: number; width: number; height: number }; bottom: number; right: number; texts: number }>(`(() => {
+        const body = __studioTargets().filter((t) => t.label === "Keyboard shortcuts").sort((a, b) => b.height - a.height)[0];
+        const ink = __studioInk("Keyboard shortcuts", true, true).filter((i) => i.kind === "text");
+        return { body, bottom: Math.max(...ink.map((i) => i.y + i.height)), right: Math.max(...ink.map((i) => i.x + i.width)), texts: ink.length };
+      })()`);
+    };
+    const open = async () => {
+      await click("Keyboard shortcuts");
+      await inPage("shortcuts dialog open", '__studioTargets().some((t) => t.label === "Keyboard shortcuts" && t.height > 100)');
+    };
+    const close = async () => {
+      await page.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await page.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await inPage("shortcuts dialog closed", '!__studioTargets().some((t) => t.label === "Keyboard shortcuts" && t.height > 100)');
+    };
+    try {
+      // A tall window has room for every row: the body ends with its last row, no empty panel under it.
+      await page.setViewport(1440, 1400);
+      await open();
+      const tall = await measure();
+      expect(tall.texts).toBeGreaterThan(19);
+      expect(tall.body.y + tall.body.height - tall.bottom).toBeLessThanOrEqual(4);
+      expect(tall.body.y + tall.body.height - tall.bottom).toBeGreaterThanOrEqual(-1);
+      await close();
+      // A short window caps the body, which scrolls: its rows end before the bar's gutter.
+      await page.setViewport(1440, 560);
+      await open();
+      const short = await measure();
+      expect(short.body.height).toBeLessThan(400);
+      expect(short.right).toBeLessThanOrEqual(short.body.x + short.body.width - 16 + 1);
+      await close();
+    } finally {
+      await page.setViewport(1440, 900);
+      await wait(300);
+    }
+  });
+
   it("supports Stage safe area, multi-select + quick align, track lock/mute, markers, clip split, and audio mute in real browser", async () => {
     // Create a clean multi-layer + sequence composition via the New project dialog's Import code tab
     // so we test Smart Guides/Align, Multi-Select, Track Lock/Mute, Markers, Split, and Audio toggle cleanly.

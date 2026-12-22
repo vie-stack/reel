@@ -16,6 +16,8 @@ import { IconButton, Label } from "./parts.tsx";
 
 const WIDTH = 600;
 const PAD = 20;
+/** The height of the list's body at most, before the screen's own cap. */
+const BODY = 460;
 const CLEAR = "#00000000";
 
 /** Opens the system's file dialog for one `.zip` file. */
@@ -47,6 +49,8 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
   const presence = useDialogPresence(() => props.onClose(), () => !busy());
   const fit = useDialogFit(WIDTH, PAD);
   const INNER = fit.inner;
+  // The content's width: the body's, less the scroll bar's gutter while the list scrolls.
+  const view = () => fit.view(BODY);
   // Both answers arrive after setup, so no signal is written while the dialog is set up.
   void p.read();
   void p.api.examples().then(setExamples, () => setExamples([]));
@@ -95,7 +99,7 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
           </HostList>
         }
       >
-        <Box direction="column" gap={6} width={INNER}>
+        <Box direction="column" gap={6} width={view()}>
           <HostList orientation="horizontal" scroll="none" gap={4} align="center">
             <Focusable
               width={text + 24}
@@ -152,11 +156,11 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
       closeLabel={t("close")}
       width={fit.width}
       padding={PAD}
-      bodyHeight={fit.body(460)}
+      bodyHeight={fit.body(BODY)}
       onLayout={fit.layout}
     >
-      <Box direction="column" gap={12} width={INNER}>
-        <Label width={INNER} maxLines={3} color={c.mutedForeground}>{t("projectsNote")}</Label>
+      <Box direction="column" gap={12} width={view()} onLayout={fit.content}>
+        <Label width={view()} maxLines={3} color={c.mutedForeground}>{t("projectsNote")}</Label>
         <HostList orientation="horizontal" scroll="none" gap={8}>
           <Button size="sm" disabled={!!busy()} onPress={() => props.onNew()}>
             {t("newProject")}
@@ -170,23 +174,23 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
             </BusyButton>
           </Show>
         </HostList>
-        <Box width={INNER} height={1} color={look.frame} />
-        <Label width={INNER} color={c.foreground}>{t("yourProjects")}</Label>
-        <Show when={p.list().length} fallback={<Label width={INNER} maxLines={2} color={c.mutedForeground}>{t("noProjects")}</Label>}>
-          <Box direction="column" gap={2} width={INNER}>
+        <Box width={view()} height={1} color={look.frame} />
+        <Label width={view()} color={c.foreground}>{t("yourProjects")}</Label>
+        <Show when={p.list().length} fallback={<Label width={view()} maxLines={2} color={c.mutedForeground}>{t("noProjects")}</Label>}>
+          <Box direction="column" gap={2} width={view()}>
             <For each={p.list()} keyed={(x) => x.id}>
               {(x) => <Row project={x()} />}
             </For>
           </Box>
         </Show>
         <Show when={examples().length}>
-          <Box width={INNER} height={1} color={look.frame} />
-          <Label width={INNER} color={c.foreground}>{t("examples")}</Label>
-          <Box direction="column" gap={2} width={INNER}>
+          <Box width={view()} height={1} color={look.frame} />
+          <Label width={view()} color={c.foreground}>{t("examples")}</Label>
+          <Box direction="column" gap={2} width={view()}>
             <For each={examples()} keyed={(x) => x.id}>
               {(x) => (
                 <Focusable
-                  width={INNER}
+                  width={view()}
                   direction="row"
                   align="center"
                   justify="space-between"
@@ -199,7 +203,7 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
                 >
                   <HostList orientation="horizontal" scroll="none" gap={8} align="center">
                     <Icon icon={film} size={14} color={c.mutedForeground} />
-                    <Label width={INNER - 200} color={c.foreground}>{x().name}</Label>
+                    <Label width={view() - 200} color={c.foreground}>{x().name}</Label>
                   </HostList>
                   <Show when={busy() === `copy:${x().id}`} fallback={<Label color={c.mutedForeground}>{t("openCopy")}</Label>}>
                     <Working text={t("busyOpening")} color={c.foreground} />

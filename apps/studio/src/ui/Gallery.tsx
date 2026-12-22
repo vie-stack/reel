@@ -18,12 +18,16 @@ import { Label } from "./parts.tsx";
 
 const WIDTH = 640;
 const PAD = 20;
+/** The height of the gallery's body at most, before the screen's own cap. */
+const GALLERY_BODY = 480;
 const CLEAR = "#00000000";
 const THUMB_WIDE = { width: 160, height: 90 };
 
 export function GalleryDialog(props: { studio: Studio; onClose: () => void; onShare: () => void }): Element {
   const fit = useDialogFit(WIDTH, PAD);
   const INNER = fit.inner;
+  // The content's width: the body's, less the scroll bar's gutter while the list scrolls.
+  const view = () => fit.view(GALLERY_BODY);
   // A phone's row is too narrow for a 160 wide picture beside the text: it gets a smaller one.
   const THUMB = INNER < 480 ? { width: 96, height: 54 } : THUMB_WIDE;
   const theme = useTheme();
@@ -64,21 +68,21 @@ export function GalleryDialog(props: { studio: Studio; onClose: () => void; onSh
       closeLabel={t("close")}
       width={fit.width}
       padding={PAD}
-      bodyHeight={fit.body(480)}
+      bodyHeight={fit.body(GALLERY_BODY)}
       onLayout={fit.layout}
     >
-      <Box direction="column" gap={12} width={INNER}>
-        <Label width={INNER} maxLines={3} color={c.mutedForeground}>{t("galleryNote", { repo: `${g.repo.owner}/${g.repo.repo}` })}</Label>
+      <Box direction="column" gap={12} width={view()} onLayout={fit.content}>
+        <Label width={view()} maxLines={3} color={c.mutedForeground}>{t("galleryNote", { repo: `${g.repo.owner}/${g.repo.repo}` })}</Label>
         <HostList orientation="horizontal" scroll="none" gap={8}>
           <Button size="sm" disabled={!s.config() || !s.local} onPress={() => props.onShare()}>
             {t("shareToGallery")}
           </Button>
         </HostList>
-        <Box width={INNER} height={1} color={look.frame} />
-        <Show when={list() !== null} fallback={<Working width={INNER} text={t("galleryLoading")} />}>
-          <Show when={typeof list() !== "string"} fallback={<Label width={INNER} maxLines={3} color={c.warning}>{t("galleryFailed", { error: String(list()) })}</Label>}>
-            <Show when={(list() as readonly GalleryEntry[]).length} fallback={<Label width={INNER} color={c.mutedForeground}>{t("galleryEmpty")}</Label>}>
-              <Box direction="column" gap={4} width={INNER}>
+        <Box width={view()} height={1} color={look.frame} />
+        <Show when={list() !== null} fallback={<Working width={view()} text={t("galleryLoading")} />}>
+          <Show when={typeof list() !== "string"} fallback={<Label width={view()} maxLines={3} color={c.warning}>{t("galleryFailed", { error: String(list()) })}</Label>}>
+            <Show when={(list() as readonly GalleryEntry[]).length} fallback={<Label width={view()} color={c.mutedForeground}>{t("galleryEmpty")}</Label>}>
+              <Box direction="column" gap={4} width={view()}>
                 <For each={list() as readonly GalleryEntry[]} keyed={(e) => e.slug}>
                   {(e) => (
                     <Box direction="column" gap={4} width={INNER - 14}>
@@ -205,7 +209,7 @@ export function ShareDialog(props: { studio: Studio; onClose: () => void }): Ele
         </>
       }
     >
-      <Box direction="column" gap={12} width={INNER - 14}>
+      <Box direction="column" gap={12} width={INNER - 14} onLayout={fit.content}>
         <Step title="shareStep1" note="shareStep1Note" />
         <HostList orientation="horizontal" scroll="none" gap={8}>
           <BusyButton variant="secondary" busy={busy() === "project" && t("busyZip")} disabled={!!busy()} onPress={() => void downloadProject()}>

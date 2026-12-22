@@ -206,7 +206,11 @@ pnpm bench:reel                                                        # reel's 
   desktop's, 32px rows, controls and icon buttons in panels, `metrics.icon`, 40px tracks; a finger's
   target there comes from tv-ui's touch reach, a tap within 12px of a control pressing it unless a
   disabled one is nearer, never from padding). On a phone, a panel open with the keyboard up folds
-  the preview and the playback bar away. A dialog's body scrolls when its
+  the preview and the playback bar away. A dialog is as tall as its content:
+  a list's body is `useDialogFit`'s `body(max)`, its content's measured height (the content's `onLayout`
+  is `fit.content`) up to `max`, 70% of the stage and the room the screen has, and its content is
+  `view(max)` wide, the scroll bar's gutter left out while it scrolls; never a fixed body height
+  (`studio-app.test.ts` checks the shortcuts dialog). A dialog's body scrolls when its
   panel would not fit the screen (`useDialogFit`'s `fits` and `layout` in `ui/Dialogs.tsx`; docked on
   touch, no eased `dialogResize`, whose cap would hide the height it measures), and the side pane
   keeps room for its tabs and its header's tools (`headerTabsRoom` in `ui/parts.tsx`). `followDevice()`

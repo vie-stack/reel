@@ -2,7 +2,7 @@
 // and the hourly limit's message.
 import { describe, expect, it } from "vitest";
 import { GitHubError, parseGitHubUrl, pullGitHubProject } from "./github.ts";
-import { checkShare, entryJson, galleryRepo, readIndex, slugOf } from "./gallery.ts";
+import { checkShare, entryJson, galleryRepo, keepEntries, readIndex, slugOf } from "./gallery.ts";
 
 type Files = Record<string, string>;
 /** A fake of the two hosts: one repository with branches (by name) and their files. */
@@ -124,6 +124,23 @@ describe("the gallery", () => {
     const good = { slug: "ada-intro", title: "Intro", author: "ada", description: "A title", url: "https://github.com/ada/films/tree/main/intro", thumbnail: "entries/ada-intro.jpg" };
     expect(readIndex({ entries: [good, { ...good, url: "https://example.com" }, { ...good, thumbnail: "../x.jpg" }, { title: "x" }] })).toEqual([good]);
     expect(readIndex(null)).toEqual([]);
+  });
+
+  it("keeps the entries a new read did not change, so their thumbnails are not loaded again", () => {
+    const a = { slug: "a", title: "A", author: "ada", description: "", url: "https://github.com/ada/a", thumbnail: "entries/a.jpg" };
+    const b = { ...a, slug: "b", title: "B", thumbnail: "entries/b.jpg" };
+    const last = [a, b];
+    expect(keepEntries(last, [{ ...a }, { ...b }])).toBe(last);
+    const changed = keepEntries(last, [{ ...a }, { ...b, thumbnail: "entries/b2.jpg" }]);
+    expect(changed).not.toBe(last);
+    expect(changed[0]).toBe(a);
+    expect(changed[1]).not.toBe(b);
+    const fewer = keepEntries(last, [{ ...b }]);
+    expect(fewer).toEqual([b]);
+    expect(fewer[0]).toBe(b);
+    const next = [{ ...a }];
+    expect(keepEntries("offline", next)).toBe(next);
+    expect(keepEntries(null, next)).toBe(next);
   });
 
   it("checks a share form and writes its entry", () => {

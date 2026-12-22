@@ -18,7 +18,7 @@ import { presetById, presetCode, uniqueName } from "./model/presets.ts";
 import type { AudioEngine, WaveformData } from "./player/audio.ts";
 import type { ProjectsApi, ProjectSummary } from "./api/projects.ts";
 import type { PulledProject } from "./lib/github.ts";
-import { galleryRepo, rawUrl, readIndex, type GalleryEntry } from "./lib/gallery.ts";
+import { galleryRepo, keepEntries, rawUrl, readIndex, type GalleryEntry } from "./lib/gallery.ts";
 import type { openPlayer as OpenPlayer, Player } from "./player/bridge.ts";
 import type { PreviewView } from "./api/types.ts";
 import { covers, sameView, wholeView } from "../../../packages/reel/src/shared/view.ts";
@@ -1684,9 +1684,12 @@ export function createStudio(o: StudioOptions) {
       try {
         const res = await fetcher(`${rawUrl(galleryAt, "index.json")}?t=${Math.floor(Date.now() / 60_000)}`);
         if (!res.ok) throw new Error(`${galleryAt.owner}/${galleryAt.repo}: ${res.status}`);
-        galleryList.set(readIndex(await res.json()));
+        const read = readIndex(await res.json());
+        // The rows of entries that did not change keep their objects, and so their thumbnails.
+        galleryList.set(keepEntries(galleryList.now(), read));
       } catch (e) {
-        galleryList.set(messageOf(e));
+        // A list already shown stays: an open with no network keeps what the last one read.
+        if (!Array.isArray(galleryList.now())) galleryList.set(messageOf(e));
       }
     },
     open: (e: GalleryEntry) => importFromGitHub(e.url),

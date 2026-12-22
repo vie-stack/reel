@@ -1,10 +1,10 @@
 // Small pieces every panel uses: text in the theme's type, an icon button with its tooltip, a
 // panel's header, the wheel over a box, and a drag that reports how far it went.
-import { createEffect, createSignal, For, onCleanup, Show, untrack, type Element } from "solid-js";
-import { Box, createLoop, Focusable, HostList, SplitPane, Text, useFocusVisible, useHost, useReducedMotion, type HostKeyEvent, type HostNode, type HostPointerEvent, type HostWheelEvent, type OmitProps, type SplitPaneProps } from "@tv-ui/base";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, type Element } from "solid-js";
+import { Box, createLoop, Focusable, HostList, SplitPane, Text, useFocusVisible, useHost, useMeasureText, useReducedMotion, type HostKeyEvent, type HostNode, type HostPointerEvent, type HostWheelEvent, type OmitProps, type SplitPaneProps } from "@tv-ui/base";
 import { Icon, noRing, Tooltip, useTheme, type IconData } from "@tv-ui/component";
 import type { Color } from "@tv-ui/base";
-import { spinnerAlpha } from "@tv-ui/core";
+import { spinnerAlpha, wrapText } from "@tv-ui/core";
 import { LONG_PRESS, LONG_PRESS_SLOP, pinchStep, type Pinch } from "../model/layout.ts";
 import { cursors, metrics, MONO, TOUCH, useLook } from "../theme.ts";
 
@@ -41,6 +41,35 @@ export function Label(props: LabelProps): Element {
     >
       {props.children}
     </Text>
+  );
+}
+
+/**
+ * A name centered in a column `width` wide, under an icon. A text has no alignment of its own and
+ * draws from its box's left, so each line is its own text: one that fits gets no width (the column
+ * centers it, as wide as its letters), a longer one the column's width, cut there with an ellipsis.
+ * A name wider than the column wraps at spaces onto at most `maxLines` lines (default 1), the rest
+ * cut on the last one.
+ */
+export function CenteredLabel(props: { children: string; width: number; color?: Color; maxLines?: number }): Element {
+  const theme = useTheme();
+  const measure = useMeasureText();
+  const width = (text: string) => measure(text, { fontFamily: theme.typography.fontFamily, fontSize: theme.typography.sm.fontSize });
+  const lines = createMemo(() => {
+    const max = Math.max(1, props.maxLines ?? 1);
+    const all = max > 1 ? wrapText(props.children, props.width, width) : [props.children];
+    return all.length <= max ? all : [...all.slice(0, max - 1), all.slice(max - 1).join(" ")];
+  });
+  return (
+    <Box direction="column" align="center">
+      <For each={lines()} keyed={false}>
+        {(line) => (
+          <Show when={width(line()) <= props.width} fallback={<Label width={props.width} color={props.color}>{line()}</Label>}>
+            <Label color={props.color}>{line()}</Label>
+          </Show>
+        )}
+      </For>
+    </Box>
   );
 }
 

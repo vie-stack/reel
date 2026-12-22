@@ -4,7 +4,7 @@
 // timeline's zoom, split, marker and snapping, the ends, the sound). Every control is at least a
 // finger's target (`metrics.target`, 44 pixels) without the tap's reach.
 import { createSignal, For, Show, type Element } from "solid-js";
-import { Box, Focusable, HostList, Slider as BaseSlider, useFocusVisible, useMeasureText } from "@tv-ui/base";
+import { Box, Focusable, HostList, Slider as BaseSlider, useFocusVisible } from "@tv-ui/base";
 import { Button, Icon, Sheet, ThemeProvider, useTheme, type IconData } from "@tv-ui/component";
 import { dragToClose } from "@tv-ui/component/dialog/drag";
 import { bookmark, chevronLeft, chevronRight, maximize, minus, pause, play, plus, repeat, skipBack, skipForward, slidersHorizontal, volume2, volumeX } from "@tv-ui/component/icons";
@@ -14,7 +14,7 @@ import { timecode } from "../model/time.ts";
 import { FIT, placeOf, zoomView, type View } from "../model/view.ts";
 import { PREVIEW_QUALITIES, type PreviewQuality, type Studio } from "../studio.ts";
 import { cursors, fingerTheme, LINE, metrics, useLook } from "../theme.ts";
-import { CLEAR, IconButton, Label } from "./parts.tsx";
+import { CenteredLabel, CLEAR, IconButton, Label } from "./parts.tsx";
 import { zoomTimeline, type TimelineView } from "./Timeline.tsx";
 
 const svg = (body: string): IconData => ({ body });
@@ -66,15 +66,13 @@ function ToolButton(props: { icon: IconData; label: string; onPress: () => void;
   const visible = useFocusVisible();
   const [focused, setFocused] = createSignal(false);
   const ink = () => (focused() && visible() ? c.focusForeground! : props.active ? look.accent : c.foreground);
-  const measure = useMeasureText();
-  const room = () => props.width - 8;
-  // A name that fits is centered under its icon (the column centers it); a longer one is cut to the button.
-  const fits = () => measure(props.label, { fontFamily: theme.typography.fontFamily, fontSize: theme.typography.sm.fontSize }) <= room();
+  // The name's room: the button less its borders and a pixel of air on each side.
+  const room = () => props.width - 4;
   const text = () => (focused() && visible() ? c.focusForeground! : c.mutedForeground);
   return (
     <Focusable
       width={props.width}
-      height={metrics.target + 20}
+      height={metrics.toolButton}
       direction="column"
       align="center"
       justify="center"
@@ -87,9 +85,9 @@ function ToolButton(props: { icon: IconData; label: string; onPress: () => void;
       style={{ radius: theme.radius.sm, color: CLEAR, alpha: 1, border: { width: LINE, color: look.frame }, $hover: { color: c.muted }, $focus: { color: c.focus }, $disabled: { alpha: 0.4 } }}
     >
       <Icon icon={props.icon} size={metrics.tabIcon} color={ink()} />
-      <Show when={fits()} fallback={<Label width={room()} color={text()}>{props.label}</Label>}>
-        <Label color={text()}>{props.label}</Label>
-      </Show>
+      <CenteredLabel width={room()} maxLines={2} color={text()}>
+        {props.label}
+      </CenteredLabel>
     </Focusable>
   );
 }

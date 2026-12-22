@@ -4,6 +4,7 @@
 import { ApiError, type StudioApi } from "./api/client.ts";
 import type { CompositionInfo, CreateCompositionRequest, EasingSpec, KeyframeTrack, PatchOp, PatchResult, PreviewView, PropBinding, RenderJob, RenderRequest, Scene, SceneSnapshot, StudioEvent } from "./api/types.ts";
 import { data, literal, node, scene } from "./model/testing.ts";
+import type { ProjectsApi } from "./api/projects.ts";
 import type { AudioEngine } from "./player/audio.ts";
 import type { openPlayer as OpenPlayer, Player } from "./player/bridge.ts";
 import { createStudio } from "./studio.ts";
@@ -21,7 +22,7 @@ const etagOf = (text: string) => {
 };
 const pack = (v: unknown) => JSON.stringify(v, null, 1);
 
-export function fakeProject(source: Source, dataFile: Record<string, unknown> = {}, extraFiles: Record<string, string> = {}, audio?: AudioEngine, options: { local?: boolean } = {}) {
+export function fakeProject(source: Source, dataFile: Record<string, unknown> = {}, extraFiles: Record<string, string> = {}, audio?: AudioEngine, options: { local?: boolean; projects?: ProjectsApi; fetch?: (input: string) => Promise<Response> } = {}) {
   const files = new Map<string, string>([
     [FILE, pack(source)],
     [DATA, pack(dataFile)],
@@ -251,6 +252,8 @@ export function fakeProject(source: Source, dataFile: Record<string, unknown> = 
     openUrl: (href) => void opened.push(href),
     copyText: async (text) => void copied.push(text),
     ...(options.local === false ? { local: false } : {}),
+    ...(options.projects ? { projects: options.projects } : {}),
+    ...(options.fetch ? { fetch: options.fetch } : {}),
   });
   return {
     studio,

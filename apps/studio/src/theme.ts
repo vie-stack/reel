@@ -232,6 +232,8 @@ export const metrics = {
   /** A layer row's small glyphs (the expand mark, the kind) and the space between them. */
   glyph: TOUCH ? 14 : 12,
   glyphGap: 2,
+  /** The spinner of a running action, beside its text. */
+  spinner: TOUCH ? 16 : 14,
   /** How far right of a layer row's indent a press still toggles its expand mark. */
   expandCatch: TOUCH ? 26 : 18,
   /** The code editor's type size, line height and the strip of problems under it. */

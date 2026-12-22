@@ -13,6 +13,7 @@ import { checkShare, entryJson, projectReadme, slugOf, THUMBNAIL, uploadPage, ty
 import type { Studio } from "../studio.ts";
 import { cursors, LINE, useLook } from "../theme.ts";
 import { githubMessage, useDialogFit, useDialogPresence } from "./Dialogs.tsx";
+import { BusyButton, Working } from "./Busy.tsx";
 import { Label } from "./parts.tsx";
 
 const WIDTH = 640;
@@ -74,7 +75,7 @@ export function GalleryDialog(props: { studio: Studio; onClose: () => void; onSh
           </Button>
         </HostList>
         <Box width={INNER} height={1} color={look.frame} />
-        <Show when={list() !== null} fallback={<Label width={INNER} color={c.mutedForeground}>{t("galleryLoading")}</Label>}>
+        <Show when={list() !== null} fallback={<Working width={INNER} text={t("galleryLoading")} />}>
           <Show when={typeof list() !== "string"} fallback={<Label width={INNER} maxLines={3} color={c.warning}>{t("galleryFailed", { error: String(list()) })}</Label>}>
             <Show when={(list() as readonly GalleryEntry[]).length} fallback={<Label width={INNER} color={c.mutedForeground}>{t("galleryEmpty")}</Label>}>
               <Box direction="column" gap={4} width={INNER}>
@@ -88,7 +89,7 @@ export function GalleryDialog(props: { studio: Studio; onClose: () => void; onSh
                         gap={12}
                         padding={[6, 8]}
                         label={`${t("galleryOpen")}: ${e().title}`}
-                        disabled={!!opening() || !s.local}
+                        disabled={(!!opening() && opening() !== e().slug) || !s.local}
                         onPress={() => void open(e())}
                         cursor={cursors.action}
                         style={{ radius: theme.radius.sm, color: CLEAR, alpha: 1, $hover: { color: c.muted }, $focus: { color: c.focus }, $disabled: { alpha: 0.4 } }}
@@ -99,7 +100,9 @@ export function GalleryDialog(props: { studio: Studio; onClose: () => void; onSh
                         <Box width={text} direction="column" gap={3}>
                           <Label width={text} color={c.foreground}>{e().title}</Label>
                           <Label width={text} color={c.mutedForeground}>{t("galleryBy", { author: e().author })}</Label>
-                          <Label width={text} maxLines={2} color={c.mutedForeground}>{opening() === e().slug ? t("importingGitHub") : e().description}</Label>
+                          <Show when={opening() === e().slug} fallback={<Label width={text} maxLines={2} color={c.mutedForeground}>{e().description}</Label>}>
+                            <Working width={text} text={t("importingGitHub")} />
+                          </Show>
                         </Box>
                       </Focusable>
                       <Show when={failed()?.slug === e().slug}>
@@ -132,7 +135,7 @@ export function ShareDialog(props: { studio: Studio; onClose: () => void }): Ele
   const [form, setForm] = createSignal<ShareForm>({ title: project, author: "", description: "", url: "" });
   const [touched, setTouched] = createSignal(false);
   const [thumb, setThumb] = createSignal<{ blob: Blob; url: string } | null>(null);
-  const [busy, setBusy] = createSignal(false);
+  const [busy, setBusy] = createSignal<"project" | "entry" | "frame" | null>(null);
   const presence = useDialogPresence(() => props.onClose(), () => !busy());
   const problems = createMemo(() => checkShare(form()));
   const ok = createMemo(() => !Object.keys(problems()).length && !!thumb());
@@ -148,23 +151,23 @@ export function ShareDialog(props: { studio: Studio; onClose: () => void }): Ele
   // The first thumbnail comes after setup: no signal is written while the dialog is set up.
   void take();
   const slug = () => slugOf(form().title, form().author);
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (what: "project" | "entry" | "frame", fn: () => Promise<void>) => {
     if (busy()) return;
-    setBusy(true);
+    setBusy(what);
     try {
       await fn();
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   const downloadProject = () =>
-    run(async () => {
+    run("project", async () => {
       const readme = projectReadme({ title: form().title.trim() || project, description: form().description, entry: info?.entry ?? "scene.ts" });
       const zip = await s.share.projectZip(readme);
       if (zip) s.share.download(zip.name, zip.blob);
     });
   const downloadEntry = () =>
-    run(async () => {
+    run("entry", async () => {
       setTouched(true);
       const shot = thumb();
       if (!ok() || !shot) return;
@@ -196,18 +199,18 @@ export function ShareDialog(props: { studio: Studio; onClose: () => void }): Ele
           <Button size="sm" variant="secondary" disabled={!ok()} onPress={() => s.share.openUrl(uploadPage(s.gallery.repo))}>
             {t("openUpload")}
           </Button>
-          <Button size="sm" disabled={busy() || (touched() && !ok())} onPress={() => void downloadEntry()}>
+          <BusyButton busy={busy() === "entry" && t("busyFiles")} disabled={!!busy() || (touched() && !ok())} onPress={() => void downloadEntry()}>
             {t("downloadEntry")}
-          </Button>
+          </BusyButton>
         </>
       }
     >
       <Box direction="column" gap={12} width={INNER - 14}>
         <Step title="shareStep1" note="shareStep1Note" />
         <HostList orientation="horizontal" scroll="none" gap={8}>
-          <Button size="sm" variant="secondary" disabled={busy()} onPress={() => void downloadProject()}>
+          <BusyButton variant="secondary" busy={busy() === "project" && t("busyZip")} disabled={!!busy()} onPress={() => void downloadProject()}>
             {t("downloadProject")}
-          </Button>
+          </BusyButton>
           <Button size="sm" variant="secondary" onPress={() => s.share.openUrl("https://github.com/new")}>
             {t("createRepo")}
           </Button>
@@ -229,9 +232,9 @@ export function ShareDialog(props: { studio: Studio; onClose: () => void }): Ele
               {t("shareThumb", { size: `${THUMBNAIL.width}×${THUMBNAIL.height}`, kb: thumb() ? Math.ceil(thumb()!.blob.size / 1024) : 0 })}
             </Label>
             <HostList orientation="horizontal" scroll="none">
-              <Button size="sm" variant="secondary" disabled={busy()} onPress={() => void run(take)}>
+              <BusyButton variant="secondary" busy={busy() === "frame" && t("busyFrame")} disabled={!!busy()} onPress={() => void run("frame", take)}>
                 {t("retakeThumb")}
-              </Button>
+              </BusyButton>
             </HostList>
           </Box>
         </HostList>

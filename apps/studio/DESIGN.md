@@ -150,11 +150,27 @@ Sizes come from tv-ui's desktop scale: `sm` 12/16 (rows, labels), `md` 14/20 (bo
 | Keyboard focus | A 1px `ring` (blue) border; a focused button fills with `focus` |
 | Selected | `look.accent` frame, `look.selection` fill |
 | Disabled | Alpha 0.4, the default cursor |
+| Busy (its action runs) | Full color, a spinner before its label, the label says what it does ("Opening…"); it takes no press |
 
 `fieldStyle(theme, fill?)` gives the rest, hover and focus of a bordered field in one call.
 
 **Caret:** 1px wide in `foreground`, placed on the boundary between two characters, in text
 fields, number fields and the code editor alike (`caret: { width: LINE, color: foreground }`).
+
+### A running action
+
+Whatever can take a noticeable time shows on the control that started it, from the press until it
+ends, in `ui/Busy.tsx` and `ui/parts.tsx`: `BusyButton` (a small `Button` whose `busy` text replaces its label, with the
+spinner before it), `Working` (the spinner and a text, in a row or for a list being read) and
+`IconButton`'s `busy` (the spinner in place of the icon). The other controls that must wait are
+disabled. The busy one is not: it stays in full color and keeps the focus (a disabled one would pass
+the focus to the dialog's scrolling body, which then fills with `focus`). The text is read out.
+
+The spinner is the `loader` icon, `metrics.spinner` (14, 16 on touch), in the ink of its text. The
+renderer has no rotation, so its eight strokes light in turn, one turn a second. Under
+`prefers-reduced-motion` it holds still and the text alone tells. A failure ends the busy state, says
+why, and leaves the dialog open for another try. Work whose length is known (an export) has a
+`Progress` too.
 
 ### Cursors
 
@@ -246,7 +262,7 @@ output field (**Folder** for PNG frames), then the kind's options as half-width 
 fields in rows of two: frames and **Quality** (Low, Medium, High, Maximum); then for Video what it is
 made for, for WebM the **Background** (keep transparency or opaque), for GIF frames per second and
 **Size** (full, half, quarter), for PNG frames **Size**. A running job shows its frames, a `Progress`
-bar and **Stop**; Export is disabled while a job runs. In the static studio, a muted line under the
+bar and **Stop**; Export reads **Exporting…** with the spinner while a job runs. In the static studio, a muted line under the
 note says the file downloads when the export ends, and, for Video and WebM in a browser without
 WebCodecs, a `warning` line says so before anything starts.
 
@@ -254,7 +270,7 @@ WebCodecs, a `warning` line says so before anything starts.
 
 **New project** has a third tab, **From GitHub**: a muted note and one sm `Input` for the address
 (an inline error while it is not a GitHub address); the primary button reads **Import from GitHub**
-and **Importing…** while it runs, and a failure shows in the dialog's error box (the hourly limit
+and **Importing…** with the spinner while it runs, and a failure shows in the dialog's error box (the hourly limit
 says when it resets). A ghost **Gallery** button in the top bar (in both studios) opens a 640-wide
 dialog: a muted note naming the gallery repository, a primary **Share to gallery**, a `frame` line,
 then one `Focusable` row per entry with a 160×90 thumbnail in a 1px `frame` box, the title, a muted
@@ -278,7 +294,10 @@ browser has the File System Access API); a 1px `frame` line; **Your projects**, 
 **Rename** (`pencil`: the row becomes an sm `Input` with Cancel and Rename; Enter renames),
 **Download zip** (`download`) and **Delete** (`trash2`: a 1px `warning` box under the row asks, with
 Cancel and a `danger` Delete). Then a `frame` line and **Examples**: rows with the `film` icon, the
-name and a muted **Open a copy** on the right. Nothing in it is a DOM control except the system's
+name and a muted **Open a copy** on the right. While one of its actions runs, that control shows it
+(**Opening…**, **Importing…**, **Renaming…**, **Deleting…**; **Making the zip…** in the project's
+muted line, the spinner in its button) and the rest is disabled; the dialog closes on the project
+once it is open, and stays when the action failed or the folder picker was closed. Nothing in it is a DOM control except the system's
 file picker for a zip.
 
 ## The timeline

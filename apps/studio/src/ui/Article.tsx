@@ -11,6 +11,7 @@ import { ARTICLE_ASPECTS, ARTICLE_LENGTHS, ARTICLE_SCENE_COUNTS, articleUrlProbl
 import type { Studio } from "../studio.ts";
 import { LINE, metrics, MONO } from "../theme.ts";
 import { useDialogFit, useDialogPresence } from "./Dialogs.tsx";
+import { BusyButton } from "./Busy.tsx";
 import { Label } from "./parts.tsx";
 
 type Step = "prompt" | "answer";
@@ -112,9 +113,9 @@ export function ArticleDialog(props: { studio: Studio; onClose: () => void }): E
               </Button>
             }
           >
-            <Button size="sm" disabled={submitting() || !parsed().ok} onPress={() => void create()}>
-              {submitting() ? t("articleCreating") : t("articleCreate")}
-            </Button>
+            <BusyButton busy={submitting() && t("articleCreating")} disabled={!parsed().ok} onPress={() => void create()}>
+              {t("articleCreate")}
+            </BusyButton>
           </Show>
         </>
       }

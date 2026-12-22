@@ -11,6 +11,7 @@ import { lang, t } from "../i18n/index.ts";
 import type { Studio } from "../studio.ts";
 import { cursors, LINE, metrics, useLook } from "../theme.ts";
 import { useDialogFit, useDialogPresence } from "./Dialogs.tsx";
+import { BusyButton, Working } from "./Busy.tsx";
 import { IconButton, Label } from "./parts.tsx";
 
 const WIDTH = 600;
@@ -41,29 +42,36 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
   const [examples, setExamples] = createSignal<readonly ExampleSummary[]>([]);
   const [renaming, setRenaming] = createSignal<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = createSignal<string | null>(null);
-  const [busy, setBusy] = createSignal(false);
+  /** The action that runs, named by what started it (`open:<id>`, `zip`): that control shows it, the others wait. */
+  const [busy, setBusy] = createSignal<string | null>(null);
   const presence = useDialogPresence(() => props.onClose(), () => !busy());
   const fit = useDialogFit(WIDTH, PAD);
   const INNER = fit.inner;
   // Both answers arrive after setup, so no signal is written while the dialog is set up.
   void p.read();
   void p.api.examples().then(setExamples, () => setExamples([]));
-  /** Runs an action that ends on a project: the dialog closes on it. */
-  const run = async (fn: () => Promise<unknown>, close = true) => {
+  /**
+   * Runs an action, shown on the control that started it until it ends. One that opens a project
+   * (`close`) closes the dialog, unless it answers false: it failed (the studio said why) or the
+   * folder picker was closed, and the dialog stays for another try.
+   */
+  const run = async (what: string, fn: () => Promise<unknown>, close = true) => {
     if (busy()) return;
-    setBusy(true);
+    setBusy(what);
+    let done: unknown = false;
     try {
-      await fn();
-    } finally {
-      setBusy(false);
+      done = await fn();
+    } catch (e) {
+      s.say("projectFailed", "error", e instanceof Error ? e.message : String(e));
     }
-    // `busy()` still reads true until the next flush, so the presence's own check is skipped.
-    if (close && s.currentId.now()) presence.close(undefined, true);
+    setBusy(null);
+    // `busy()` still names the action until the next flush, so the presence's own check is skipped.
+    if (close && done !== false && s.currentId.now()) presence.close(undefined, true);
   };
   const rename = async () => {
     const r = renaming();
     if (!r || !r.name.trim()) return;
-    if (await p.rename(r.id, r.name)) setRenaming(null);
+    await run(`rename:${r.id}`, async () => (await p.rename(r.id, r.name)) && setRenaming(null), false);
   };
 
   const Row = (row: { project: ProjectSummary }) => {
@@ -71,18 +79,19 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
     const open = () => s.currentId() === id;
     // The name column leaves room for three icon buttons, their gaps, and the body's scroll bar.
     const text = INNER - 3 * (metrics.icon + 4) - 24 - 14;
+    const doing = (what: string) => busy() === `${what}:${id}`;
     return (
       <Show
         when={renaming()?.id !== id}
         fallback={
           <HostList orientation="horizontal" scroll="none" gap={8} align="end">
             <Input size="sm" width={Math.max(140, INNER - 210)} label={t("projectName")} value={renaming()!.name} onValueChange={(name) => setRenaming({ id, name })} onSubmit={() => void rename()} />
-            <Button size="sm" variant="secondary" onPress={() => setRenaming(null)}>
+            <Button size="sm" variant="secondary" disabled={!!busy()} onPress={() => setRenaming(null)}>
               {t("cancel")}
             </Button>
-            <Button size="sm" disabled={!renaming()!.name.trim()} onPress={() => void rename()}>
+            <BusyButton busy={doing("rename") && t("busyRenaming")} disabled={!!busy() || !renaming()!.name.trim()} onPress={() => void rename()}>
               {t("renameProject")}
-            </Button>
+            </BusyButton>
           </HostList>
         }
       >
@@ -95,32 +104,35 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
               gap={8}
               padding={[6, 8]}
               label={row.project.name}
-              onPress={() => void run(() => s.open(id))}
+              disabled={!!busy() && !doing("open") && !doing("zip")}
+              onPress={() => void run(`open:${id}`, () => s.open(id))}
               cursor={cursors.action}
-              style={{ radius: theme.radius.sm, color: open() ? c.muted : CLEAR, $hover: { color: c.muted }, $focus: { color: c.focus } }}
+              style={{ radius: theme.radius.sm, color: open() ? c.muted : CLEAR, alpha: 1, $hover: { color: c.muted }, $focus: { color: c.focus }, $disabled: { alpha: 0.4 } }}
             >
               <Box width={text} direction="column" gap={2}>
                 <Label width={text} color={c.foreground}>{row.project.name}</Label>
-                <Label width={text} color={c.mutedForeground}>
-                  {[open() ? t("currentProject") : "", row.project.folder ? t("folderProject") : t("browserProject"), t("updatedAt", { when: when(row.project.updated) })].filter(Boolean).join("  ·  ")}
-                </Label>
+                <Show when={!doing("open")} fallback={<Working width={text} text={t("busyOpening")} />}>
+                  <Label width={text} color={c.mutedForeground}>
+                    {doing("zip") ? t("busyZip") : [open() ? t("currentProject") : "", row.project.folder ? t("folderProject") : t("browserProject"), t("updatedAt", { when: when(row.project.updated) })].filter(Boolean).join("  ·  ")}
+                  </Label>
+                </Show>
               </Box>
             </Focusable>
-            <IconButton icon={pencil} label={t("renameProject")} onPress={() => setRenaming({ id, name: row.project.name })} />
-            <IconButton icon={download} label={t("downloadZip")} onPress={() => void run(() => p.download(id), false)} />
-            <IconButton icon={trash2} label={t("deleteProject")} onPress={() => setDeleting(deleting() === id ? null : id)} />
+            <IconButton icon={pencil} label={t("renameProject")} disabled={!!busy()} onPress={() => setRenaming({ id, name: row.project.name })} />
+            <IconButton icon={download} label={t(doing("zip") ? "busyZip" : "downloadZip")} disabled={!!busy() && !doing("zip")} busy={doing("zip")} onPress={() => void run(`zip:${id}`, () => p.download(id), false)} />
+            <IconButton icon={trash2} label={t("deleteProject")} disabled={!!busy()} onPress={() => setDeleting(deleting() === id ? null : id)} />
           </HostList>
           <Show when={deleting() === id}>
             <Box direction="column" gap={8} width={INNER - 14} padding={[8, 8]} border={{ width: LINE, color: c.warning! }}>
               <Label width={INNER - 30} color={c.foreground}>{t("deleteProjectTitle", { name: row.project.name })}</Label>
               <Label width={INNER - 30} maxLines={3} color={c.mutedForeground}>{t(row.project.folder ? "deleteProjectFolderText" : "deleteProjectText")}</Label>
               <HostList orientation="horizontal" scroll="none" gap={8}>
-                <Button size="sm" variant="secondary" onPress={() => setDeleting(null)}>
+                <Button size="sm" variant="secondary" disabled={!!busy()} onPress={() => setDeleting(null)}>
                   {t("cancel")}
                 </Button>
-                <Button size="sm" variant="danger" onPress={() => void run(async () => (setDeleting(null), await p.remove(id)), false)}>
+                <BusyButton variant="danger" busy={doing("delete") && t("busyDeleting")} disabled={!!busy()} onPress={() => void run(`delete:${id}`, () => p.remove(id).finally(() => setDeleting(null)), false)}>
                   {t("deleteProject")}
-                </Button>
+                </BusyButton>
               </HostList>
             </Box>
           </Show>
@@ -146,16 +158,16 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
       <Box direction="column" gap={12} width={INNER}>
         <Label width={INNER} maxLines={3} color={c.mutedForeground}>{t("projectsNote")}</Label>
         <HostList orientation="horizontal" scroll="none" gap={8}>
-          <Button size="sm" disabled={busy()} onPress={() => props.onNew()}>
+          <Button size="sm" disabled={!!busy()} onPress={() => props.onNew()}>
             {t("newProject")}
           </Button>
-          <Button size="sm" variant="secondary" disabled={busy()} onPress={() => pickZip((file) => void run(() => p.importZip(file)))}>
+          <BusyButton variant="secondary" busy={busy() === "zip" && t("busyImporting")} disabled={!!busy()} onPress={() => pickZip((file) => void run("zip", () => p.importZip(file)))}>
             {t("importZip")}
-          </Button>
+          </BusyButton>
           <Show when={p.api.canOpenFolder}>
-            <Button size="sm" variant="secondary" disabled={busy()} onPress={() => void run(() => p.openFolder())}>
+            <BusyButton variant="secondary" busy={busy() === "folder" && t("busyOpening")} disabled={!!busy()} onPress={() => void run("folder", () => p.openFolder())}>
               {t("openFolder")}
-            </Button>
+            </BusyButton>
           </Show>
         </HostList>
         <Box width={INNER} height={1} color={look.frame} />
@@ -180,8 +192,8 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
                   justify="space-between"
                   padding={[6, 8]}
                   label={`${t("openCopy")}: ${x().name}`}
-                  disabled={busy()}
-                  onPress={() => void run(() => p.copyExample(x().id))}
+                  disabled={!!busy() && busy() !== `copy:${x().id}`}
+                  onPress={() => void run(`copy:${x().id}`, () => p.copyExample(x().id))}
                   cursor={cursors.action}
                   style={{ radius: theme.radius.sm, color: CLEAR, alpha: 1, $hover: { color: c.muted }, $focus: { color: c.focus }, $disabled: { alpha: 0.4 } }}
                 >
@@ -189,7 +201,9 @@ export function ProjectsDialog(props: { studio: Studio; onClose: () => void; onN
                     <Icon icon={film} size={14} color={c.mutedForeground} />
                     <Label width={INNER - 200} color={c.foreground}>{x().name}</Label>
                   </HostList>
-                  <Label color={c.mutedForeground}>{t("openCopy")}</Label>
+                  <Show when={busy() === `copy:${x().id}`} fallback={<Label color={c.mutedForeground}>{t("openCopy")}</Label>}>
+                    <Working text={t("busyOpening")} color={c.foreground} />
+                  </Show>
                 </Focusable>
               )}
             </For>

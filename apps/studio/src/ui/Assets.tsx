@@ -56,7 +56,7 @@ export function Assets(props: { studio: Studio; width: number; height: number; h
   return (
     <Box width={props.width} height={props.height} color={c.surface}>
       <Header title="" width={props.width} lead={props.header}>
-        <IconButton icon={upload} label={t("upload")} onPress={() => pickFiles((files) => uploadFiles(s, files))} />
+        <IconButton icon={upload} label={t(s.uploading() ? "busyUploading" : "upload")} busy={s.uploading()} onPress={() => pickFiles((files) => uploadFiles(s, files))} />
       </Header>
       <Show when={s.assets().length} fallback={<Note y={HEADER + 12} text={t("noAssets")} width={props.width} />}>
         <Box y={HEADER} width={props.width} height={props.height - HEADER} clip>

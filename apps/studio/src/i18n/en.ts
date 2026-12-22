@@ -510,6 +510,7 @@ export const en = {
   galleryNote: "Videos people share from their own public GitHub repositories (listed in {{repo}}). Open one to get a copy you can edit.",
   galleryLoading: "Reading the gallery…",
   galleryFailed: "Could not read the gallery: {{error}}",
+  galleryNoThumb: "No preview",
   galleryEmpty: "No entries yet. Be the first: Share to gallery.",
   galleryBy: "by {{author}}",
   galleryOpen: "Open a copy",

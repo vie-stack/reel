@@ -1,9 +1,10 @@
 // Small pieces every panel uses: text in the theme's type, an icon button with its tooltip, a
 // panel's header, the wheel over a box, and a drag that reports how far it went.
-import { createEffect, createSignal, onCleanup, Show, untrack, type Element } from "solid-js";
-import { Box, Focusable, HostList, SplitPane, Text, useFocusVisible, useHost, type HostKeyEvent, type HostNode, type HostPointerEvent, type HostWheelEvent, type OmitProps, type SplitPaneProps } from "@tv-ui/base";
+import { createEffect, createSignal, For, onCleanup, Show, untrack, type Element } from "solid-js";
+import { Box, createLoop, Focusable, HostList, SplitPane, Text, useFocusVisible, useHost, useReducedMotion, type HostKeyEvent, type HostNode, type HostPointerEvent, type HostWheelEvent, type OmitProps, type SplitPaneProps } from "@tv-ui/base";
 import { Icon, noRing, Tooltip, useTheme, type IconData } from "@tv-ui/component";
 import type { Color } from "@tv-ui/base";
+import { spinnerAlpha } from "@tv-ui/core";
 import { LONG_PRESS, LONG_PRESS_SLOP, pinchStep, type Pinch } from "../model/layout.ts";
 import { cursors, metrics, MONO, TOUCH, useLook } from "../theme.ts";
 
@@ -43,6 +44,25 @@ export function Label(props: LabelProps): Element {
   );
 }
 
+/** The `loader` icon's eight strokes, clockwise from the top, each its own icon so each fades on its own. */
+const SPOKES: readonly IconData[] = ["M12 2v4", "m16.2 7.8 2.9-2.9", "M18 12h4", "m16.2 16.2 2.9 2.9", "M12 18v4", "m4.9 19.1 2.9-2.9", "M2 12h4", "m4.9 4.9 2.9 2.9"].map((d) => ({ body: `<path d="${d}"/>` }));
+
+/**
+ * The `loader` icon, turning: the renderer has no rotation, so the bright stroke goes round instead,
+ * an eighth of a turn at a time. It holds still, whole, while the system asks for less motion.
+ */
+export function Spinner(props: { size?: number; color?: Color; x?: number; y?: number }): Element {
+  const theme = useTheme();
+  const reduced = useReducedMotion();
+  const phase = createLoop(() => ({ period: 1000, running: !reduced() }));
+  const size = () => props.size ?? metrics.spinner;
+  return (
+    <Box x={props.x} y={props.y} width={size()} height={size()}>
+      <For each={SPOKES}>{(icon, i) => <Icon icon={icon} size={size()} color={props.color ?? theme.colors.mutedForeground} alpha={reduced() ? 1 : spinnerAlpha(i(), SPOKES.length, phase(), 0.2)} />}</For>
+    </Box>
+  );
+}
+
 export interface IconButtonProps {
   icon: IconData;
   label: string;
@@ -50,6 +70,8 @@ export interface IconButtonProps {
   shortcut?: string;
   active?: boolean;
   disabled?: boolean;
+  /** Its action is running: a spinner in place of the icon, and it takes no press. */
+  busy?: boolean;
   size?: number;
   /** The accent fill of a main action. */
   primary?: boolean;
@@ -82,11 +104,13 @@ export function IconButton(props: IconButtonProps): Element {
         align="center"
         label={props.label}
         disabled={props.disabled}
-        onPress={() => props.onPress()}
+        onPress={() => {
+          if (!props.busy) props.onPress();
+        }}
         onKeyDown={(e) => props.onKeyDown?.(e) ?? false}
         onFocusChange={setFocused}
         onHover={props.onHover ? (e) => props.onHover!(!!e) : undefined}
-        cursor={props.disabled ? cursors.idle : cursors.action}
+        cursor={props.disabled || props.busy ? cursors.idle : cursors.action}
         style={{
           radius: theme.radius.sm,
           color: props.primary ? c.primary : CLEAR,
@@ -96,7 +120,9 @@ export function IconButton(props: IconButtonProps): Element {
           $disabled: { alpha: 0.4 },
         }}
       >
-        <Icon icon={props.icon} size={Math.round(size() * 0.6)} color={ink()} />
+        <Show when={!props.busy} fallback={<Spinner color={ink()} />}>
+          <Icon icon={props.icon} size={Math.round(size() * 0.6)} color={ink()} />
+        </Show>
       </Focusable>
     </Tooltip>
   );

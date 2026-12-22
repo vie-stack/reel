@@ -1446,19 +1446,27 @@ export function createStudio(o: StudioOptions) {
     const list = await api.assets(id).catch(() => null);
     if (list && currentId.now() === id) assets.set(list);
   }
+  /** Uploads going on: the Assets panel shows a spinner. */
+  const uploading = cell(false);
+  let uploads = 0;
   async function upload(files: readonly { name: string; data: Blob }[]): Promise<void> {
     const id = currentId.now();
     if (!id) return;
     if (!local) return say("demo", "info", translate("demoOnly", { what: translate("demoUpload") }));
-    for (const f of files) {
-      try {
-        const asset = await api.upload(id, f.name, f.data);
-        say("uploaded", "success", asset.src);
-      } catch (e) {
-        say("uploadFailed", "error", `${f.name}: ${messageOf(e)}`);
+    uploading.set(++uploads > 0);
+    try {
+      for (const f of files) {
+        try {
+          const asset = await api.upload(id, f.name, f.data);
+          say("uploaded", "success", asset.src);
+        } catch (e) {
+          say("uploadFailed", "error", `${f.name}: ${messageOf(e)}`);
+        }
       }
+      await readAssets();
+    } finally {
+      uploading.set(--uploads > 0);
     }
-    await readAssets();
   }
 
   const mergeJob = (job: Partial<RenderJob> & { jobId: string }) =>
@@ -1877,17 +1885,21 @@ export function createStudio(o: StudioOptions) {
           const zip = await attempt(() => o.projects!.exportZip(id));
           if (zip) o.download?.(zip.name, zip.blob);
         },
-        async importZip(file: { name: string; data: Blob }): Promise<void> {
+        // The three that end on a project say whether they did: the dialog stays open when not.
+        async importZip(file: { name: string; data: Blob }): Promise<boolean> {
           const info = await attempt(() => o.projects!.importZip(file.data, file.name.replace(/\.zip$/i, "")));
           if (info) await added(info);
+          return !!info;
         },
-        async openFolder(): Promise<void> {
+        async openFolder(): Promise<boolean> {
           const info = await attempt(() => o.projects!.openFolder());
           if (info) await added(info);
+          return !!info;
         },
-        async copyExample(id: string): Promise<void> {
+        async copyExample(id: string): Promise<boolean> {
           const info = await attempt(() => o.projects!.copyExample(id));
           if (info) await added(info);
+          return !!info;
         },
       }
     : null;
@@ -2211,6 +2223,7 @@ export function createStudio(o: StudioOptions) {
     waveforms: waveforms as Cell<ReadonlyMap<string, WaveformData>>,
     history,
     busy,
+    uploading,
     code,
     openTabs: openTabs as Cell<readonly string[]>,
     dirtyFiles: dirtyFiles as Cell<ReadonlySet<string>>,

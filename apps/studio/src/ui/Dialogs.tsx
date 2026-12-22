@@ -28,6 +28,7 @@ import { keys } from "./Bars.tsx";
 import { parseGitHubUrl } from "../lib/github.ts";
 import { COARSE } from "../lib/device.ts";
 import { download, ready, shareFile } from "../lib/download.ts";
+import { BusyButton } from "./Busy.tsx";
 import { Label } from "./parts.tsx";
 import { fieldStyle, LINE, metrics, MONO, pickerFrame, useLook } from "../theme.ts";
 
@@ -334,9 +335,9 @@ export function NewProjectDialog(props: { studio: Studio; onClose: () => void; /
           <Button size="sm" variant="secondary" disabled={submitting()} onPress={() => presence.close()}>
             {t("cancel")}
           </Button>
-          <Button size="sm" disabled={!canSubmit()} onPress={() => void submit()}>
-            {submitting() ? t(mode() === "github" ? "importingGitHub" : "creatingProject") : t(mode() === "code" ? "importProject" : mode() === "github" ? "importGitHub" : "createProject")}
-          </Button>
+          <BusyButton busy={submitting() && t(mode() === "github" ? "importingGitHub" : "creatingProject")} disabled={!canSubmit()} onPress={() => void submit()}>
+            {t(mode() === "code" ? "importProject" : mode() === "github" ? "importGitHub" : "createProject")}
+          </BusyButton>
         </>
       }
     >
@@ -679,9 +680,9 @@ export function ExportDialog(props: { studio: Studio; onClose: () => void }): El
           <Button ref={(n: HostNode) => void (closeButton = n)} size="sm" variant="secondary" onPress={() => presence.close()}>
             {t("close")}
           </Button>
-          <Button size="sm" disabled={running() || !output().trim()} onPress={start}>
+          <BusyButton busy={running() && t("busyExporting")} disabled={!output().trim()} onPress={start}>
             {t("startExport")}
-          </Button>
+          </BusyButton>
         </>
       }
     >

@@ -370,6 +370,13 @@ export async function checkImages(rows: readonly RowInputs[], fields: readonly B
 export const BATCH_FORMATS = ["mp4", "webm", "gif"] as const;
 export type BatchFormat = (typeof BATCH_FORMATS)[number];
 
+/** The file names a batch gets when none are given: `{n}-{name}` with the first text field that is required (or named like a name), else `{n}`. */
+export function defaultPattern(fields: readonly BatchField[]): string {
+  const text = fields.filter((f) => f.field.type === "text");
+  const pick = text.find((f) => f.field.required) ?? text.find((f) => /name|title|ten/.test(normalizeName(f.name))) ?? text[0];
+  return pick ? `{n}-{${pick.name}}` : "{n}";
+}
+
 /** The `{name}`s of a pattern that are neither a field, a column nor `{n}`. */
 export function unknownPlaceholders(pattern: string, fields: readonly BatchField[], columns: readonly string[]): string[] {
   const known = new Set(["n", ...fields.map((f) => normalizeName(f.name)), ...columns.map(normalizeName)]);

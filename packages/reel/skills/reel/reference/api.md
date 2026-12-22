@@ -17,8 +17,18 @@ The full reference is the package README (`@js-stack/reel`). This is what a comp
 `props: { title: "Hello", accent: "#5fa1f3" }` on the composition reaches `setup(stage, props)` (a
 Solid or React `component` gets them as its props). `schema` (optional) says how the studio edits
 each one: `text({ multiline })`, `number({ min, max, step })`, `color()`, `boolean()`,
-`select(options)`, `image()` from `@js-stack/reel/schema`, each with `label`. Keep only strings,
-numbers and booleans in `props`; the studio writes them back into the object.
+`select(options)`, `image()` (a `public/` path or an `https://` address), `date()` (`YYYY-MM-DD`)
+from `@js-stack/reel/schema`, each with `label` and `required`. Keep only strings, numbers and
+booleans in `props`; the studio writes them back into the object. `PropsOf<typeof schema>` types
+them (a `select` as its options).
+
+**Videos from data.** A composition with `props` and a `schema` makes one video per row of a CSV or
+JSON table: `reel render scene.ts --data rows.csv --out out/cards --name '{n}-{name}.mp4'`. Columns
+fill the fields of the same name; a row with a value of the wrong type, a required value missing or
+an image that does not load is reported (row, field) and skipped. Check every row first with
+`reel check scene.ts --data rows.csv --strict`. `batch.json` in the folder has each row's file,
+values, problems and time. Design the card for the longest value in the data (`wrap`, `maxLines`),
+since every row must pass the check.
 
 ## The stage (`setup(stage)`)
 
@@ -100,6 +110,8 @@ reel still scene.ts --frame N [-o frame.png] [--watch]
 reel check scene.ts [--sheet [-o sheet.jpg]] [--json] [--strict] [--watch]   # --sheet: the sheet too, one call
 reel render scene.ts [-o video.mp4] [--frames a:b] [--concurrency N|auto] [--hw] [--content detail]
 reel render scene.ts -o video.webm|video.gif|frames/ [--quality low|medium|high|max] [--fps 15] [--scale 0.5] [--no-alpha]
+reel render scene.ts --data rows.csv [--out dir] [--name '{n}-{name}.mp4'] [--concurrency N]   # one video per row
+reel check scene.ts --data rows.csv [--strict]   # every row; also --props '{"title":"Hi"}' for one set of values
 reel preview [dir or files] [--port 3700] [--open]   # plays and reloads on save
 reel studio [dir or files] [--port 3700] [--open]    # the editor for people: layers, timeline, inspector, code, export
 reel add-skills [dir]          # installs this skill in .claude/skills and .agents/skills

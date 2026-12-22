@@ -159,6 +159,14 @@ for (const [name, dir] of [
     const size = files.filter((f) => re.test(f)).reduce((n, f) => n + gz(join(dir, "assets", f)), 0);
     check(size > 0 && size <= budget, `${name}: ${what} ${kb(size)} gzip, loaded with the first captions (budget ${kb(budget)})`);
   }
+  // The Batch (videos from data) loads when its dialog opens: its strings and its table reader are
+  // in a chunk of their own, never in the first load, and that chunk has a budget.
+  const BATCH = /batchStepFields|the data has no rows/;
+  const batchFirst = first.filter((f) => BATCH.test(readFileSync(join(dir, f), "utf8")));
+  const batchChunks = files.filter((f) => f.endsWith(".js") && BATCH.test(readFileSync(join(dir, "assets", f), "utf8")));
+  const batchSize = batchChunks.reduce((n, f) => n + gz(join(dir, "assets", f)), 0);
+  const BATCH_BUDGET = 20_000;
+  check(!batchFirst.length && batchChunks.length > 0 && batchSize <= BATCH_BUDGET, `${name}: Batch ${kb(batchSize)} gzip in ${batchChunks.length} lazy files, none in the first load (budget ${kb(BATCH_BUDGET)})${batchFirst.length ? `; loaded first: ${batchFirst.join(", ")}` : ""}`);
   const wasm = files.filter((f) => f.endsWith(".wasm") && !f.startsWith("ort-wasm"));
   if (name === "studio") {
     check(!wasm.length && !files.some((f) => /rolldown-binding|wasi/.test(f)), `${name}: no browser compiler (${wasm.length} .wasm files)`);

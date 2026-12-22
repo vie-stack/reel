@@ -135,6 +135,9 @@ off its middle (`off-center`, with the pixels to move).
 - Values a person should change (a title, a color, a number): put them in `props` on the
   composition and read them from `setup(stage, props)`; the studio's Inputs panel edits them, and
   `schema` from `@js-stack/reel/schema` picks the control ([reference/api.md](reference/api.md)).
+  One video per row of a table (a card per product, a greeting per person): typed fields in
+  `schema`, then `reel check scene.ts --data rows.csv --strict` and `reel render scene.ts --data
+  rows.csv --out out/videos`; the studio's Inputs panel has the same as **Videos from data**.
 - The prompt a person pastes into an AI chat to write a composition, and the studio's Ask AI panel
   sends: [reference/prompt.md](reference/prompt.md). Its **From article** asks an AI assistant to
   summarise an article's link as JSON and builds the Article preset from the answer (a title scene,

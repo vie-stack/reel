@@ -117,6 +117,9 @@ giữa. [Studio trực tuyến](#studio-trực-tuyến) cũng ghi chúng vào d�
   không ghi gì; **Lưu làm mặc định** ghi các giá trị vào `props` trong một bước hoàn tác, phần còn lại
   của tệp giữ nguyên. **Về giá trị trong mã** bỏ các thay đổi. `schema` là tùy chọn: prop không có
   schema được hiện theo kiểu giá trị (`"#ff0000"` là màu, `"/poster.jpg"` là ảnh).
+  **Video từ dữ liệu**, trên cùng của bảng, tạo một video cho mỗi dòng của bảng CSV hoặc JSON: các
+  cột điền vào prop đầu vào, mỗi dòng được kiểm tra, và **Xuất tất cả** render lần lượt vào một file
+  zip, một thư mục hoặc `out/batch/` của dự án ([Video từ dữ liệu](batch-vi.md)).
 
   ```ts
   import { color, number, select } from "@js-stack/reel/schema";

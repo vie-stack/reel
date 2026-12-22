@@ -13,6 +13,7 @@ from `docs/` in the repository); runnable examples are in `examples/`.
 - [The studio](#the-studio-reel-studio) (`reel studio`)
 - [The preview page](#the-preview-page-reel-preview) (`reel preview`)
 - [The CLI](#the-cli)
+- [Videos from data](#videos-from-data---data) (`--data`)
 - [Rendering: parallel, software or hardware](#rendering-parallel-software-or-hardware)
 - [Core API](#core-api-js-stackreel) (`@js-stack/reel`)
 - [The stage](#the-stage) (what `setup` gets)
@@ -224,12 +225,16 @@ PNG frames, still and sheet exports with SSE progress and cancel). What a client
 reel render <entry> [-o out.mp4|out.webm|out.gif|frames/] [--format mp4|webm|gif|png]
                     [--quality low|medium|high|max] [--hw | --sw] [--bitrate 8M] [--audio-bitrate 192k]
                     [--concurrency auto | N] [--deterministic] [--content detail] [--frames a:b]
-                    [--scale 0.5] [--fps 15] [--alpha | --no-alpha] [--no-daemon] [--json]
+                    [--scale 0.5] [--fps 15] [--alpha | --no-alpha] [--props '{"title":"Hi"}']
+                    [--no-daemon] [--json]
+reel render <entry> --data rows.csv|rows.json|https://… [--out dir] [--name '{n}-{name}.mp4']
+                    [--concurrency N] [--json]                # one video per row: see Videos from data
 reel still  <entry> [--frame N] [-o out.png|.jpg|.webp] [--quality high] [--watch] [--no-daemon] [--json]
 reel sheet  <entry> [--count 12 | --every N | --frames 0,30,90 | --frames a:b] [--columns 4]
                     [--tile-width 480] [--guides] [-o sheet.jpg|.png|.webp] [--watch] [--json]
 reel check  <entry> [--sheet [-o sheet.jpg]] [--step N] [--frames a:b] [--title-safe 90]
                     [--min-font-size 24] [--min-contrast 4.5] [--strict] [--watch] [--json]
+reel check  <entry> --data rows.csv [--out dir] [--strict] [--json]   # every row checked
 reel preview [entry | dir ...] [--port 3700] [--no-check] [--open] [--public dir]
 reel studio  [entry | dir ...] [--port 3700] [--no-check] [--open] [--public dir]  # the editor
 reel init   [dir] [--template film|title|showcase|trailer|stats] [--list] [--force] [--json]
@@ -276,6 +281,10 @@ reel stop           # stops this folder's daemon
 | `--chrome` | Chrome or Chromium binary | `REEL_CHROME`, else Playwright's |
 | `--no-daemon` | still, sheet, check, render: run in this process (no daemon is used or started) | off |
 | `--idle` | Seconds an idle daemon waits before it exits | `600` |
+| `--props` | still, sheet, check, render: input props as JSON, over the composition's `props` (each value checked against its field) | the composition's |
+| `--data` | render, check: a CSV or JSON file (or an `http(s)` address) with one row per video: see [Videos from data](#videos-from-data---data) | |
+| `--out` | render, check with `--data`: the folder the videos and `batch.json` (or `check.json`) go in | `out/<entry>-batch` |
+| `--name` | render with `--data`: each file's name: `{field}`, `{column}` and `{n}` (the row's number) filled in; its ending picks the format | `{n}-{name}` (the first required text field) |
 | `--json` | Print the result (and the time of each step), or the error, as JSON | off |
 
 Exit codes: `0` done; `1` failed, or `reel check` found an error (`--strict`: or a warning); `2`
@@ -298,6 +307,61 @@ with a source map: errors and check problems name the source `file:line`. A `.ts
 that imports `@js-stack/reel/react` or `react` (or has a `@jsxImportSource` comment naming React)
 is compiled with React's JSX (see [React](#react-js-stackreelreact)); any other with Solid's
 compiler (see [Solid](#solid-js-stackreelsolid)); a file that names neither follows the entry.
+
+## Videos from data (`--data`)
+
+One composition with input props and a table, one row per video, make one video per row: a card
+per product, a greeting per person, a report per week. The composition declares its fields with a
+`schema` (see [Input props](#input-props-js-stackreelschema)); the table is a CSV with a header row
+(comma, semicolon or tab; quotes as in RFC 4180; UTF-8) or a JSON array of objects (or an object
+holding one).
+
+```sh
+reel render scene.ts --data rows.csv --out out/cards --name '{n}-{name}.mp4'
+reel check  scene.ts --data rows.csv --strict     # every row, as reel check: 0 errors, 0 warnings
+```
+
+- **Columns to fields.** Each field takes the column of the same name or label (case, accents,
+  spaces and dashes aside); a field with no column, or an empty cell, keeps its default, unless the
+  field is `required`. The mapping is printed and written to the report.
+- **Values.** Numbers as people write them (`1,234.5`, `3,5`), kept within `min` and `max` (a
+  warning); booleans `true`/`false`, `yes`/`no`, `1`/`0`, `có`/`không`; colors with or without `#`;
+  a `select` value whatever its case; dates as `YYYY-MM-DD` (a JSON date and time gives its day);
+  images as `/file.png` from `public/` (a bare `photos/1.png` too) or an `https://` address, each
+  checked once before the first render.
+- **Rows with errors** (a required value missing, a value of the wrong type, an image that does not
+  load) are reported with the row, the field and what it takes, and skipped; the others render. The
+  exit code is 1 when any row was skipped or failed.
+- **Files.** `--name` fills `{field}` (the row's value), `{column}` (the cell) and `{n}` (the row's
+  number from 1, `01`); names that repeat get `-2`, `-3`. Its ending (`.mp4`, `.webm`, `.gif`) or
+  `--format` picks the format. `-o` is refused: it names one file.
+- **Speed.** Rows render one after another in one browser, each with the encoders `--concurrency
+  auto` would give one video; `--concurrency N` renders N rows at once (one encoder each) instead.
+  A 4 s 1080x1080 card takes about 0.3 s a row on a laptop.
+- **Report.** `batch.json` (`check.json`) in the folder: each row's file, props, problems, status
+  and time, and the totals. `--json` prints the same.
+
+In a GitHub Actions job (the repository holds `videos/scene.ts`, its `public/` and `rows.csv`):
+
+```yaml
+name: videos
+on: { workflow_dispatch: {}, push: { paths: ["videos/**"] } }
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci                    # @js-stack/reel in devDependencies
+      - run: npx playwright install --with-deps chromium-headless-shell
+      - run: npx reel check videos/scene.ts --data videos/rows.csv --strict
+      - run: npx reel render videos/scene.ts --data videos/rows.csv --out out/videos
+      - uses: actions/upload-artifact@v4
+        with: { name: videos, path: out/videos }
+```
+
+The studio does the same in the browser: **Videos from data** in the Inputs panel.
 
 ## Rendering: parallel, software or hardware
 
@@ -421,22 +485,26 @@ Types: `Composition<Ctx>`, `CompositionConfig` (every field but `setup`), `Draw`
 
 ```ts
 import { defineComposition } from "@js-stack/reel";
-import { color, image, number, select, text } from "@js-stack/reel/schema";
+import { color, date, image, number, select, text, type PropsOf } from "@js-stack/reel/schema";
+
+const schema = {
+  title: text({ label: "Title", required: true }), size: number({ min: 40, max: 200, step: 2 }),
+  accent: color(), mood: select(["calm", "bold"]), poster: image(), day: date(),
+};
+const props: PropsOf<typeof schema> = { title: "Hello", size: 120, accent: "#5fa1f3", mood: "calm", poster: "/poster.jpg", day: "2027-01-15" };
 
 export default defineComposition({
-  width: 1920, height: 1080, fps: 30, durationInFrames: 150,
-  props: { title: "Hello", size: 120, accent: "#5fa1f3", mood: "calm", poster: "/poster.jpg" },
-  schema: {
-    title: text({ label: "Title" }), size: number({ min: 40, max: 200, step: 2 }),
-    accent: color(), mood: select(["calm", "bold"]), poster: image(),
-  },
-  setup(stage, props) { /* props.title, props.size, ... */ },
+  width: 1920, height: 1080, fps: 30, durationInFrames: 150, props, schema,
+  setup(stage, p) { /* p.title, p.size, ... */ },
 });
 ```
 
 A field is a plain object (`{ type: "number", min, max, step }`, `text` with `multiline`,
-`color`, `boolean`, `select` with `options`, `image`, each with an optional `label`); the builders
-only make them, in their own entry, so the core stays as small. A prop without a field is edited by
+`color`, `boolean`, `select` with `options`, `image` (a file of `public/` or an `https://`
+address), `date` (`YYYY-MM-DD`), each with an optional `label` and `required`, which a row of
+[`--data`](#videos-from-data---data) must fill); the builders only make them, in their own entry, so
+the core stays as small. `PropsOf<typeof schema>` is the props' type: a `number` field a number, a
+`boolean` a boolean, a `select` one of its options, the rest strings. A prop without a field is edited by
 the type of its value (a `#rrggbb` string as a color, a path to an image as an image). The entry also
 has `propFields(defaults, schema)`, `coerceProp(field, value)` and `inputProps(composition,
 overrides)`, which the studio uses to list, check and apply the values.
@@ -929,6 +997,7 @@ the bundle's source map) when the error comes from it. A code never changes mean
 | Code | When | Hint |
 | --- | --- | --- |
 | `usage` | Unknown command or option, a bad value (exit code 2) | `reel help` |
+| `data-invalid` | `--data` that does not read (no header, bad JSON, a row with extra cells, no rows), a composition with no input props, or no column that matches a field | A CSV with a header row or a JSON array of objects |
 | `entry-not-found` | The composition file does not exist | Check the path |
 | `bundle-failed` | A syntax error or an import that does not resolve (`file:line` of it) | Fix the file |
 | `composition-invalid` | `defineComposition` refused the config (odd size, fps, length, no setup), or a render found a `content` other than `"default"` or `"detail"` | Fix the config |

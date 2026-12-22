@@ -250,6 +250,14 @@ export const metrics = {
   /** A dialog's width and its padding. */
   dialog: 480,
   dialogPad: 24,
+  /** The Batch dialog (videos from data): wider, for its table of rows. */
+  batchDialog: 680,
+  /** The Batch dialog's body at most, before the screen's own cap: past it, it scrolls. */
+  batchBody: 560,
+  /** A column of the Batch's table at its narrowest, and the rows of the table and of the row list a page shows. */
+  batchColumn: 110,
+  batchTableRows: 5,
+  batchPageRows: 8,
   /** The least a dialog's scrolling body shows. */
   dialogBody: 120,
   /** The space between a dialog's fields, and the least width of one of three side by side (its number and both steppers). */

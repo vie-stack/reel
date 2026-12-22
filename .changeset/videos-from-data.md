@@ -1,0 +1,5 @@
+---
+"@js-stack/reel": minor
+---
+
+Videos from data: `reel render scene.ts --data rows.csv --out dir --name '{n}-{name}.mp4'` makes one video per row of a CSV or JSON table (a file or an `https://` address), each row's values set as the composition's input props; columns are matched to fields by name, each row is checked (types, required values, images that load) and a row with errors is reported and skipped; `batch.json` records each row's file, values, problems and time, and `--concurrency N` renders N rows at once. `reel check --data` checks every row. `--props '{…}'` sets input props for one still, sheet, check or render. The input props schema gains `date()`, `required`, and `PropsOf<typeof schema>` (the props' TypeScript type from the schema), and `image()` takes `https://` addresses. New error code `data-invalid`. Reel Studio's Inputs panel has **Videos from data**: load a table (paste, file, address), map its columns, see each row's problems, preview any row, and render all rows in the browser into a zip, a folder or the project, with progress, stop, retry and resume; loaded only when opened. New example: `examples/product-cards`.

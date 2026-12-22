@@ -6,7 +6,8 @@ import { Icon, noRing, Tooltip, useTheme, type IconData } from "@tv-ui/component
 import type { Color } from "@tv-ui/base";
 import { spinnerAlpha, wrapText } from "@tv-ui/core";
 import { LONG_PRESS, LONG_PRESS_SLOP, pinchStep, type Pinch } from "../model/layout.ts";
-import { cursors, metrics, MONO, TOUCH, useLook } from "../theme.ts";
+import { cursors, LINE, metrics, MONO, TOUCH, useLook } from "../theme.ts";
+import { chevronRight } from "@tv-ui/component/icons";
 
 export const ROW = metrics.row;
 export const HEADER = metrics.header;
@@ -443,6 +444,41 @@ export function createPinch(h: PinchHandlers): void {
     removeEventListener("pointerup", up, options);
     removeEventListener("pointercancel", up, options);
   });
+}
+
+/** Lucide's `table` with square corners: a table of rows (the Batch). */
+export const TABLE: IconData = { body: '<rect x="3" y="3" width="18" height="18"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M12 3v18"/>' };
+
+/** A panel's entry that opens a dialog: an icon in a framed square, its name and a line on what it does, and a chevron. */
+export function EntryButton(props: { icon: IconData; title: string; note: string; width: number; onPress: () => void }): Element {
+  const theme = useTheme();
+  const c = theme.colors;
+  const look = useLook();
+  const text = () => props.width - 2 * metrics.row - 16 - 8;
+  return (
+    <Focusable
+      width={props.width}
+      direction="row"
+      align="center"
+      gap={8}
+      padding={[6, 4]}
+      label={props.title}
+      onPress={() => props.onPress()}
+      cursor={cursors.action}
+      style={{ radius: theme.radius.sm, color: CLEAR, alpha: 1, $hover: { color: c.muted }, $focus: { color: c.focus } }}
+    >
+      <Box width={metrics.row} height={metrics.row} direction="row" justify="center" align="center" color={c.muted} border={{ width: LINE, color: look.frame }}>
+        <Icon icon={props.icon} size={16} color={c.foreground} />
+      </Box>
+      <Box width={text()} direction="column" gap={2}>
+        <Label width={text()} color={c.foreground}>{props.title}</Label>
+        <Label width={text()} maxLines={2} color={c.mutedForeground}>{props.note}</Label>
+      </Box>
+      <Box width={metrics.row} height={metrics.row} direction="row" justify="center" align="center">
+        <Icon icon={chevronRight} size={14} color={c.mutedForeground} />
+      </Box>
+    </Focusable>
+  );
 }
 
 export { Show };

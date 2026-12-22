@@ -104,7 +104,7 @@ function Panel(props: CompactProps & { which: PanelName; panelWidth: number; pan
         <Inspector studio={s} width={props.panelWidth} height={props.panelHeight} ref={(n: HostNode) => props.at("inspector", n)} />
       </Show>
       <Show when={props.which === "inputs"}>
-        <Inputs studio={s} width={props.panelWidth} height={props.panelHeight} ref={(n: HostNode) => props.at("inspector", n)} />
+        <Inputs studio={s} width={props.panelWidth} height={props.panelHeight} onBatch={() => props.open("batch")} ref={(n: HostNode) => props.at("inspector", n)} />
       </Show>
       <Show when={props.which === "presets"}>
         <Presets studio={s} width={props.panelWidth} height={props.panelHeight} ref={(n: HostNode) => props.at("inspector", n)} />

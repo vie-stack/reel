@@ -12,6 +12,7 @@ import {
   batchProgress,
   checkImages,
   createBatch,
+  defaultPattern,
   describeProblem,
   fileNames,
   formatOfName,
@@ -42,7 +43,7 @@ interface RowReport {
   file: string | null;
   status: RowState["status"];
   props: Record<string, unknown>;
-  problems: string[];
+  problems: { field: string; column: string | null; code: string; severity: "error" | "warning"; message: string }[];
   ms?: number;
   error?: string;
   check?: { errors: number; warnings: number; info: number; problems: { severity: string; code: string; message: string; frames: [number, number] | null }[] };
@@ -96,9 +97,9 @@ export async function runBatchCommand(command: FastCommand, entry: string | unde
     throw e;
   }
 
-  const pattern = values.name ?? "{n}";
-  const format = formatOfPattern(pattern) ?? (values.format === "webm" || values.format === "gif" ? values.format : "mp4");
-  if (values.format !== undefined && values.format !== format) throw new ReelError("usage", `--format ${values.format} and --name ${pattern} disagree`);
+  const given = values.name;
+  const format = (given ? formatOfPattern(given) : null) ?? (values.format === "webm" || values.format === "gif" ? values.format : "mp4");
+  if (values.format !== undefined && values.format !== format) throw new ReelError("usage", `--format ${values.format} and --name ${given} disagree`);
   if (values.output) throw new ReelError("usage", "with --data, name the folder with --out and the files with --name (-o is for one video)");
   const base = fastRequest(command, entry, { ...values, format: command === "render" ? format : values.format, data: undefined, out: undefined, name: undefined });
   const rowsAtOnce = values.concurrency && values.concurrency !== "auto" ? Number(values.concurrency) : 1;
@@ -121,6 +122,7 @@ export async function runBatchCommand(command: FastCommand, entry: string | unde
     if (!matched.length) {
       throw new ReelError("data-invalid", `no column of the data matches a field of the composition (columns: ${table.columns.join(", ")}; fields: ${fields.map((f) => f.name).join(", ")})`);
     }
+    const pattern = given ?? defaultPattern(fields);
     const unknown = unknownPlaceholders(pattern, fields, table.columns);
     if (unknown.length) throw new ReelError("usage", `--name names ${unknown.map((u) => `{${u}}`).join(", ")}, which is neither a field, a column nor {n}`);
 
@@ -141,7 +143,7 @@ export async function runBatchCommand(command: FastCommand, entry: string | unde
       file: command === "render" ? relative(c.cwd, join(outDir, names[i]!)) : null,
       status: bad.has(i) ? "invalid" : "pending",
       props: { ...base.props, ...rows[i]!.props },
-      problems: problems.filter((p) => p.row === i).map(describeProblem),
+      problems: problems.filter((p) => p.row === i).map((p) => ({ field: p.field, column: p.column, code: p.code, severity: p.severity, message: describeProblem(p) })),
     }));
     mkdirSync(outDir, { recursive: true });
     const open = (i: number): Promise<Project> => session.open(base.entry, base.publicDir, reports[i]!.props);

@@ -48,6 +48,8 @@ export interface StudioApi {
   mapError(id: string, error: ReelProblem): Promise<ReelProblem>;
   render(id: string, request: RenderRequest): Promise<RenderJob>;
   cancelRender(id: string, jobId: string): Promise<void>;
+  /** The file a render with `keep` made, once (the browser studio; the local one writes it into the project). */
+  takeOutput?(jobId: string): Promise<Blob | null>;
   /** Follows the server's events; `onOpen` runs on each (re)connection. Returns the function that stops. */
   events(onEvent: (event: StudioEvent) => void, onOpen: () => void, onLost: () => void): () => void;
 }

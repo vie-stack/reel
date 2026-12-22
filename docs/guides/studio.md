@@ -119,6 +119,9 @@ The pane above the code has four tabs: **Inspector**, **Inputs**, **Presets** an
   writes nothing; **Save as defaults** writes the values into `props` in one undo step, keeping the
   rest of the file as it is. **Reset** goes back to the code's values. A `schema` is optional: a prop
   without one is shown by the type of its value (`"#ff0000"` a color, `"/poster.jpg"` an image).
+  **Videos from data**, at the top of the panel, makes one video per row of a CSV or JSON table:
+  the columns fill the input props, each row is checked, and **Render all** renders them in turn
+  into a zip, a folder or the project's `out/batch/` ([Videos from data](batch.md)).
 
   ```ts
   import { color, number, select } from "@js-stack/reel/schema";

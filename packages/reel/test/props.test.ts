@@ -5,11 +5,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { boolean, color, image, inferField, inputProps, number, propFields, select, text } from "../src/schema.ts";
+import { boolean, color, date, image, inferField, inputProps, number, propFields, select, text, type PropsOf } from "../src/schema.ts";
 import { applyPatch, StudioError } from "../src/node/studio/patch.ts";
 import { stripCodeFence } from "../src/node/studio/create.ts";
 import { buildPrompt, REEL_PROMPT } from "../src/shared/prompt.ts";
-import { readProps } from "../src/shared/props.ts";
+import { isDate, readProps } from "../src/shared/props.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "reel-props-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -43,6 +43,22 @@ describe("the input props schema", () => {
     expect(inputProps(composition, { title: "Yo", size: 99, on: "yes", ink: "red", mode: "c", extra: 1 })).toEqual({ title: "Yo", size: 10, on: false, ink: "#ffffff", mode: "a" });
     expect(inputProps(composition, { size: "7", on: true, ink: "#000", mode: "b" })).toEqual({ title: "Hi", size: 7, on: true, ink: "#000", mode: "b" });
     expect(inputProps({})).toEqual({});
+  });
+
+  it("takes dates (a real day, YYYY-MM-DD) and required fields, and types the props from the schema", () => {
+    const schema = { day: date({ required: true }), size: number(), mode: select(["a", "b"]), on: boolean(), name: text() };
+    expect(schema.day).toEqual({ type: "date", required: true });
+    expect(inferField("2026-12-22")).toEqual({ type: "date" });
+    expect(inferField("2026-13-01")).toEqual({ type: "text" });
+    expect([isDate("2028-02-29"), isDate("2027-02-29"), isDate("22/12/2026")]).toEqual([true, false, false]);
+    const composition = { props: { day: "2027-01-15", size: 1, mode: "a" as const, on: false, name: "x" }, schema };
+    expect(inputProps(composition, { day: "2027-02-30" }).day).toBe("2027-01-15");
+    expect(inputProps(composition, { day: "2027-02-28" }).day).toBe("2027-02-28");
+    // The types follow the schema: a number is a number, a select one of its options.
+    const typed: PropsOf<typeof schema> = composition.props;
+    // @ts-expect-error: "c" is not an option
+    const wrong: PropsOf<typeof schema> = { ...typed, mode: "c" };
+    expect(wrong.mode).toBe("c");
   });
 
   it("reads the player's ?props= and ignores what is not an object", () => {

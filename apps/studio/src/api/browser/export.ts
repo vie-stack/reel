@@ -32,6 +32,8 @@ export interface ExportOptions {
 export interface ExportRunner {
   start(project: ExportOptions, request: RenderRequest, onChange: (job: RenderJob) => void): Promise<RenderJob>;
   cancel(jobId: string): void;
+  /** The file of a finished render with `keep` (a batch's), once: it is not downloaded. */
+  take(jobId: string): Blob | null;
 }
 
 /** Whether this browser can encode video (WebCodecs). */
@@ -88,6 +90,8 @@ const value = <T>(r: PageResult<T>): T => {
 
 export function createExporter(o: ExporterOptions): ExportRunner {
   const running = new Map<string, { abort(): void }>();
+  /** Finished files kept for `take` (renders with `keep`). */
+  const kept = new Map<string, Blob>();
   const newId = o.newId ?? (() => crypto.randomUUID());
   const openPage = o.openPage ?? hiddenPage;
 
@@ -96,7 +100,9 @@ export function createExporter(o: ExporterOptions): ExportRunner {
     if ((kind === "video" || kind === "webm") && !canEncodeVideo()) throw new ApiError("encoder-unsupported", "this browser cannot encode video (no WebCodecs)", 400);
     await project.build();
     if (signal.aborted) throw cancelled();
-    const page = await openPage(new URL(`render.html?v=${Date.now()}`, project.url).href);
+    // A batch's row: the page sets the composition up with these input props (`?props=`).
+    const props = request.props && Object.keys(request.props).length ? `&props=${encodeURIComponent(JSON.stringify(request.props))}` : "";
+    const page = await openPage(new URL(`render.html?v=${Date.now()}${props}`, project.url).href);
     running.set(job.jobId, {
       abort() {
         signal.aborted = true;
@@ -228,7 +234,7 @@ export function createExporter(o: ExporterOptions): ExportRunner {
     async start(project, request, onChange) {
       const kind = request.kind;
       const output = request.output?.trim() || `out/${project.name}`;
-      const job: RenderJob = { jobId: newId(), id: project.id, kind, output, status: "running", phase: "preparing", encodedFrames: 0, totalFrames: 0, percent: 0 };
+      const job: RenderJob = { jobId: newId(), id: project.id, kind, output, status: "running", phase: "preparing", encodedFrames: 0, totalFrames: 0, percent: 0, ...(request.keep ? { keep: true } : {}) };
       const signal = { aborted: false };
       running.set(job.jobId, { abort: () => void (signal.aborted = true) });
       const update = (patch: Partial<RenderJob>) => {
@@ -237,6 +243,10 @@ export function createExporter(o: ExporterOptions): ExportRunner {
       };
       void run(project, request, job, update, signal).then(
         async (blob) => {
+          if (request.keep) {
+            kept.set(job.jobId, blob);
+            return update({ status: "done", phase: "done", percent: 100, encodedFrames: job.totalFrames });
+          }
           const name = fileName(output, kind);
           o.download(name, blob);
           if (project.save) await project.save(kind === "sequence" ? `${output.replace(/\/+$/, "")}.zip` : output, blob).catch(() => {});
@@ -252,6 +262,11 @@ export function createExporter(o: ExporterOptions): ExportRunner {
     },
     cancel(jobId) {
       running.get(jobId)?.abort();
+    },
+    take(jobId) {
+      const blob = kept.get(jobId) ?? null;
+      kept.delete(jobId);
+      return blob;
     },
   };
 }

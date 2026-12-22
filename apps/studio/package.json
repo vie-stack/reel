@@ -12,16 +12,18 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "@js-stack/renderer": "workspace:*",
     "@rolldown/browser": "1.5.0",
     "@solidjs/compiler-wasm32-wasi": "2.0.4",
     "@solidjs/universal": "^2.0.5",
     "@solidjs/web": "^2.0.5",
-    "@js-stack/renderer": "workspace:*",
     "@tv-ui/adapter-viestack": "workspace:*",
     "@tv-ui/base": "workspace:*",
     "@tv-ui/component": "workspace:*",
     "@tv-ui/core": "workspace:*",
     "mediabunny": "^1.66.7",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "solid-js": "^2.0.5"
   },
   "devDependencies": {

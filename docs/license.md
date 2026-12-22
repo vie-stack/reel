@@ -32,6 +32,21 @@ Contributions are accepted under the AGPL-3.0, with a grant that lets vie-stack 
 under the commercial license. [CONTRIBUTING.md](https://github.com/vie-stack/reel/blob/main/CONTRIBUTING.md)
 has the exact wording.
 
+## What the studio's captions run
+
+[Captions from speech](guides/captions.md) runs software and models made by others, under their
+own licenses, which reel's license does not change:
+
+| What | License | Where it comes from |
+| --- | --- | --- |
+| Whisper (the speech models: tiny, base, small, large-v3-turbo), Copyright (c) 2022 OpenAI | MIT | Their ONNX conversions on the model hub (`onnx-community/whisper-*_timestamped`), downloaded by the browser when captions are made |
+| Silero VAD (the voice detector), Copyright (c) 2020-present Silero Team | MIT | Its ONNX conversion on the model hub (`onnx-community/silero-vad`) |
+| transformers.js (`@huggingface/transformers`) | Apache-2.0 | Bundled into the studio's captions worker |
+| ONNX Runtime Web (`onnxruntime-web`), Copyright (c) Microsoft Corporation | MIT | Bundled into the captions worker; its WebAssembly is a file of the studio's build |
+
+The model files are never part of reel or of the studio's build: the browser downloads them from
+huggingface.co and keeps them in its own storage.
+
 ## MIT-0, the license of templates and examples
 
 ```text

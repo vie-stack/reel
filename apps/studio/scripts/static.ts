@@ -65,7 +65,8 @@ const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javas
 /**
  * The installed app's shell, which the service worker keeps at install so the studio opens offline:
  * its page, manifest, icons, fonts, scripts and styles, the presets' pictures, the examples' list
- * and the page modules every project loads (`runtime/`). The WASM compiler and the examples' players
+ * and the page modules every project loads (`runtime/`). The WASM compiler, the examples' players
+ * and the captions' recognizer (its worker and runtime, `assets/recognizer-*`, `assets/ort-wasm-*`)
  * are kept when first used. `shell.json` names them, and `sw.js` gets the build's hash, so a new
  * build is installed with a cache of its own.
  */
@@ -73,7 +74,7 @@ function writeShell(): void {
   const all = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? all(join(dir, e.name)) : [join(dir, e.name)]));
   const files = all(out)
     .map((f) => relative(out, f).split(sep).join("/"))
-    .filter((f) => !/^(players|project)\//.test(f) && !/\.(wasm|map)$/.test(f) && f !== "sw.js" && f !== "shell.json")
+    .filter((f) => !/^(players|project)\//.test(f) && !/\.(wasm|map)$/.test(f) && !/^assets\/(recognizer|ort-wasm)-/.test(f) && f !== "sw.js" && f !== "shell.json")
     .toSorted();
   const hash = createHash("sha256");
   for (const f of files) hash.update(f).update(readFileSync(join(out, f)));

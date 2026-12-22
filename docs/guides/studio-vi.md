@@ -164,6 +164,38 @@ giữa. [Studio trực tuyến](#studio-trực-tuyến) cũng ghi chúng vào d�
 [Studio trực tuyến](#studio-trực-tuyến) cũng làm được tất cả những việc này, ghi vào dự án trong
 trình duyệt.
 
+## Phụ đề từ giọng nói
+
+**Phụ đề từ giọng nói** (nút phụ đề ở đầu bảng Tài nguyên, hoặc dòng ở cuối bảng Hỏi AI) biến lời
+nói trong âm thanh hoặc video thành phụ đề, nhận dạng ngay trên thiết bị của bạn:
+
+- Ở **1. Giọng nói** chọn tệp (âm thanh hoặc video của dự án, hoặc tệp từ thiết bị bằng nút tải
+  lên), ngôn ngữ nói (**Tự nhận biết**, tiếng Anh hoặc tiếng Việt) và mô hình (Whisper tiny, base,
+  small hoặc large-v3-turbo; danh sách ghi dung lượng tải lần đầu, hoặc mô hình đã có trong trình
+  duyệt). Mô hình ghi *đề xuất* được chọn theo thiết bị và ngôn ngữ. Dòng bên dưới cho biết nó chạy
+  ở đâu (GPU với WebGPU, hoặc CPU) và tải bao nhiêu.
+- **Tạo phụ đề** tải mô hình lần đầu (từ kho mô hình huggingface.co; tiến độ hiện trên nút), tìm
+  các đoạn có lời nói bằng bộ dò giọng nói (bỏ qua nhạc và khoảng lặng giữa chúng) rồi đọc chúng
+  bằng mô hình, cho mỗi từ thời điểm của nó. **Dừng** để huỷ. Âm thanh không rời khỏi thiết bị; mô
+  hình được giữ trong trình duyệt cho lần sau (trình duyệt được yêu cầu giữ lại), **Xoá mô hình**
+  để xoá. Khi kết nối tính phí dữ liệu (Save-Data hoặc mạng di động), Tạo phụ đề chờ bạn cho phép tải.
+- **2. Từ** liệt kê các dòng, chia theo độ dài, câu và chỗ ngừng. Nhấn vào một dòng để sửa các từ:
+  chữ, thời điểm bắt đầu và kết thúc (giây) của từng từ; nút kéo cắt xuống dòng từ một từ; **Nối với
+  dòng sau** gộp hai dòng. Gõ một từ có dấu cách sẽ thành hai từ chia nhau thời gian; xoá trống một
+  từ sẽ bỏ từ đó.
+- Chọn kiểu, **Một dòng lớn ở giữa** hoặc **Từng từ một** (từ đang nói nằm trên ô vàng), và giây 0
+  của tệp đặt ở đâu (đầu video hoặc đầu phát), rồi **Chèn phụ đề**. Phụ đề là mã như phần còn lại
+  của cảnh: một sequence trong `setup` với các dòng là dữ liệu (mỗi từ `[chữ, từ, đến]` theo khung
+  hình) và các node hiển thị chúng, sửa kiểu tuỳ ý. Một lần hoàn tác là bỏ đi.
+
+Mô hình đề xuất: máy tính có WebGPU (tính nửa độ chính xác) dùng large-v3-turbo cho tiếng Việt
+(sai 2 đến 5% số từ, nhanh hơn thời gian thực khoảng 3,5 lần) và small cho tiếng Anh; máy chỉ có
+CPU dùng small cho tiếng Việt và base cho tiếng Anh (large-v3-turbo chạy chậm hơn thời gian thực
+trên CPU); điện thoại và máy tính bảng dùng base. tiny sai khoảng một phần tư số từ tiếng Việt.
+
+Các mô hình, dung lượng, tốc độ và độ chính xác trên máy này và trên cấu hình cỡ điện thoại, cùng
+giấy phép của những gì chạy, có trong [Captions from speech](captions.md) (tiếng Anh).
+
 ## Hoàn tác, và file bị sửa ở nơi khác
 
 Hoàn tác và làm lại đi qua từng bước theo thứ tự, cả bước ở các bảng lẫn mã đã lưu.

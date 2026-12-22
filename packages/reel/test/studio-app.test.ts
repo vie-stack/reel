@@ -696,6 +696,73 @@ export default defineComposition({
     expect(errors).toEqual([]);
   });
 
+  it("makes captions from speech with a stand-in recognizer: words edited, lines split, inserted as code, and undone", async () => {
+    await inPage("no write going on", "!__studio.busy() && !__studio.loading()");
+    // A sound in the project (one second of a tone, as a WAV the page decodes), uploaded as a person would.
+    await page.evaluate(`(async () => {
+      const rate = 16000, n = rate;
+      const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+      const str = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+      str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(8000 * Math.sin(2 * Math.PI * 440 * i / rate)), true);
+      await __studio.upload([{ name: "voice.wav", data: new Blob([buf], { type: "audio/wav" }) }]);
+    })()`);
+    await inPage("the sound among the assets", '__studio.assets().some((a) => a.name === "voice.wav")');
+    // The recognizer's worker, stood in for: it answers with progress and words as the real one does,
+    // so no model is downloaded. Other workers are left as they are.
+    await page.evaluate(`(() => {
+      globalThis.__captionRuns = [];
+      const Real = (globalThis.__RealWorker = globalThis.Worker);
+      globalThis.Worker = class extends EventTarget {
+        constructor(url, options) {
+          super();
+          if (options?.name !== "captions") return new Real(url, options);
+        }
+        postMessage(req) {
+          __captionRuns.push({ seconds: req.audio.length / 16000, language: req.language, repo: req.repo });
+          const send = (data) => this.dispatchEvent(new MessageEvent("message", { data }));
+          const words = [{ text: "Hello", start: 0.1, end: 0.4 }, { text: "world.", start: 0.5, end: 0.8 }, { text: "Second", start: 1.6, end: 1.9 }, { text: "line", start: 1.95, end: 2.2 }];
+          const timings = { download: 0, load: 10, vad: 1, language: 1, transcribe: 5, downloaded: 0, speech: 2, seconds: 1, windows: 1, device: "wasm", threads: 1 };
+          setTimeout(() => send({ type: "progress", id: req.id, loaded: 5, total: 10 }), 50);
+          setTimeout(() => send({ type: "phase", id: req.id, phase: "transcribe", done: 0, total: 1 }), 150);
+          setTimeout(() => send({ type: "result", id: req.id, words, language: "en", spans: [{ start: 0, end: 2.4 }], timings }), 600);
+        }
+        terminate() {}
+      };
+      return true;
+    })()`);
+    // The Assets pane's header opens the dialog (the Ask AI pane has an entry for it too).
+    await click("Assets");
+    await click("Captions from speech");
+    await inPage("the captions dialog with the sound chosen", '__studioPlace("Generate captions") && __studioPlace("Sound or video")');
+    await click("Generate captions");
+    await inPage("the words", '__studioPlace("Insert captions")', 20_000);
+    const run = await page.evaluate<{ seconds: number; language: string; repo: string }[]>("__captionRuns");
+    expect(run).toHaveLength(1);
+    expect(run[0].seconds).toBeCloseTo(1, 1);
+    expect(run[0].language).toBe("auto");
+    expect(run[0].repo).toMatch(/^onnx-community\/whisper-/);
+    // Two lines (a pause between them); the first opened and cut before its second word.
+    await click("0:00.1 Hello world.");
+    await click("New line from “world.”");
+    await inPage("three lines", '__studioPlace("0:00.5 world.") && __studioPlace("0:01.6 Second line")');
+    await click("Insert captions");
+    await until("the captions in the source", () => source().includes("// Captions\n"));
+    const code = source();
+    expect(code).toContain('{ from: 0, to: 12, words: [["Hello", 0, 9]] },');
+    expect(code).toContain('["world.", 12, 21]');
+    expect(code).toContain('const mark = s.node({ name: "Captions mark"');
+    await inPage("the captions' layer selected", '__studio.index().byKey.get(__studio.selected())?.node.label === "Captions"');
+    await inPage("no write going on", "!__studio.busy() && !__studio.loading() && !__studio.error()");
+    await page.evaluate("__studio.undo()");
+    await until("undo takes the captions out", () => !source().includes("// Captions"));
+    await page.evaluate("globalThis.Worker = globalThis.__RealWorker; true");
+    await click("Layers");
+    await click("Inspector");
+    expect(errors).toEqual([]);
+  });
+
   it("imports a project from a GitHub address into a folder: code, data and public files", async () => {
     await inPage("no write going on", "!__studio.busy() && !__studio.loading()");
     await page.evaluate(installFakeGitHub({ "ada/films": FAKE_PROJECT }));

@@ -402,6 +402,25 @@ uses the inspector's fields, gaps and type.
   two rows of half-width `Select`s, the credit's `Switch`, **Paste the answer**; footer **Copy
   prompt**) and **2. Answer** (a mono multiline field whose error says what is wrong, a line on
   what it will make; footer **Create video**).
+- **Captions from speech**: a `captions` `IconButton` in the Assets header and a second row at the
+  end of the Ask AI panel (a `captions` icon in the same 1px `frame` square) open a dialog at 560
+  wide with two `pill` tabs. **1. Speech**: a note in `muted`; the file as a `Select` of the
+  project's sounds and videos beside an `upload` `IconButton` for a file from the device; the spoken
+  language and the model as half-width `Select`s (each model's first download, "in this browser"
+  when it is kept, "recommended" for the device's default); a `muted` line on where it runs and what
+  it downloads; on a metered connection a `Switch` that allows the download; an error in a 1px
+  `destructive` box; under a hairline, how many models the browser keeps and **Delete models**
+  (`BusyButton`, secondary). The footer's **Generate captions** is a `BusyButton` whose label is the
+  phase ("Downloading 34%", "Finding speech…", "Recognizing 2/3…"); the footer's secondary button
+  turns into **Stop** meanwhile (it is never disabled). **2. Words**: a `muted` summary, then one
+  row per line (a `Focusable` with the line's start in `MONO` at 64 wide and its text; the open
+  line takes the `selection` fill and a 1px `accent` border, hover tints the others `muted`), the
+  open line's words as a table of `MONO` fields (the word, its start and end, a lucide scissors
+  `IconButton` that starts a new line at that word) and **Join with the next line**; under a
+  hairline, the style and where the file starts as half-width `Select`s. Footer **Insert captions**.
+  The captions themselves are content (they are drawn in the video, not in the studio): a dark band
+  `#000000b3` behind the line, white bold type, and in the word style a `#ffd23f` box behind the
+  word being said, with the words still to come at alpha 0.6.
 
 ## The code and the layers
 

@@ -184,7 +184,7 @@ async function boot(): Promise<void> {
   };
   // The settings a test switches as the top bar does (in place, with nothing made again), and both
   // themes' colors, so it can tell one left over from the other.
-  Object.assign(globalThis, { __studio: studio, __studioPlace: placeOf, __studioTargets: targetsOf, __studioInk: inkOf, __studioSettings: { setLang, setTheme, palettes: { themes, looks } } });
+  Object.assign(globalThis, { __studio: studio, __studioPlace: placeOf, __studioTargets: targetsOf, __studioInk: inkOf, __studioSettings: { setLang, setTheme, palettes: { themes, looks } }, __studioCaptions: () => import("./lib/captions/client.ts") });
 
   // Fade the splash out once the WebGL canvas has painted its first frame.
   requestAnimationFrame(() => dismissSplash());

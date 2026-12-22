@@ -110,13 +110,13 @@ function Panel(props: CompactProps & { which: PanelName; panelWidth: number; pan
         <Presets studio={s} width={props.panelWidth} height={props.panelHeight} ref={(n: HostNode) => props.at("inspector", n)} />
       </Show>
       <Show when={props.which === "ai"}>
-        <AskAI studio={s} width={props.panelWidth} height={props.panelHeight} onPaste={() => props.open("import-code")} onArticle={() => props.open("article")} ref={(n: HostNode) => props.at("inspector", n)} />
+        <AskAI studio={s} width={props.panelWidth} height={props.panelHeight} onPaste={() => props.open("import-code")} onArticle={() => props.open("article")} onCaptions={() => props.open("captions")} ref={(n: HostNode) => props.at("inspector", n)} />
       </Show>
       <Show when={props.which === "code"}>
         <CodePane studio={s} width={props.panelWidth} height={props.panelHeight} ref={(n: HostNode) => props.at("code", n)} />
       </Show>
       <Show when={props.which === "assets"}>
-        <Assets studio={s} width={props.panelWidth} height={props.panelHeight} ref={(n: HostNode) => props.at("layers", n)} />
+        <Assets studio={s} width={props.panelWidth} height={props.panelHeight} onCaptions={() => props.open("captions")} ref={(n: HostNode) => props.at("layers", n)} />
       </Show>
       <Show when={props.which === "files"}>
         <Files studio={s} width={props.panelWidth} height={props.panelHeight} ref={(n: HostNode) => props.at("layers", n)} />

@@ -41,6 +41,7 @@ const loadGallery = () => import("./Gallery.tsx");
 const GalleryDialog = lazyComponent(async () => ({ default: (await loadGallery()).GalleryDialog }));
 const ShareDialog = lazyComponent(async () => ({ default: (await loadGallery()).ShareDialog }));
 const ArticleDialog = lazyComponent(async () => ({ default: (await import("./Article.tsx")).ArticleDialog }));
+const CaptionsDialog = lazyComponent(async () => ({ default: (await import("./Captions.tsx")).CaptionsDialog }));
 const ProjectsDialog = lazyComponent(async () => ({ default: (await import("./Projects.tsx")).ProjectsDialog }));
 const QuestionDialog = lazyComponent(async () => ({ default: (await loadDialogs()).QuestionDialog }));
 
@@ -346,7 +347,7 @@ export function Shell(props: { studio: Studio; screen: Screen; device: Device })
                           when={tab() === "layers"}
                           fallback={
                             <Show when={tab() === "assets"} fallback={<Files studio={s} width={side()} height={above()} header={<HeaderSpace />} ref={(n: HostNode) => at("layers", n)} />}>
-                              <Assets studio={s} width={side()} height={above()} header={<HeaderSpace />} ref={(n: HostNode) => at("layers", n)} />
+                              <Assets studio={s} width={side()} height={above()} header={<HeaderSpace />} onCaptions={() => setDialog("captions")} ref={(n: HostNode) => at("layers", n)} />
                             </Show>
                           }
                         >
@@ -389,7 +390,7 @@ export function Shell(props: { studio: Studio; screen: Screen; device: Device })
                     <Presets studio={s} width={right()} height={inspector()} header={<HeaderSpace />} ref={(n: HostNode) => at("inspector", n)} />
                   </Show>
                   <Show when={sideTab() === "ai"}>
-                    <AskAI studio={s} width={right()} height={inspector()} header={<HeaderSpace />} onPaste={() => setDialog("import-code")} onArticle={() => setDialog("article")} ref={(n: HostNode) => at("inspector", n)} />
+                    <AskAI studio={s} width={right()} height={inspector()} header={<HeaderSpace />} onPaste={() => setDialog("import-code")} onArticle={() => setDialog("article")} onCaptions={() => setDialog("captions")} ref={(n: HostNode) => at("inspector", n)} />
                   </Show>
                   <HeaderTabs>{sideTabs()}</HeaderTabs>
                 </Box>
@@ -407,6 +408,9 @@ export function Shell(props: { studio: Studio; screen: Screen; device: Device })
       </Show>
       <Show when={dialog() === "article"}>
         <ArticleDialog studio={s} onClose={() => setDialog(null)} />
+      </Show>
+      <Show when={dialog() === "captions"}>
+        <CaptionsDialog studio={s} onClose={() => setDialog(null)} />
       </Show>
       <Show when={dialog() === "gallery"}>
         <GalleryDialog studio={s} onClose={() => setDialog(null)} onShare={() => setDialog("share")} />

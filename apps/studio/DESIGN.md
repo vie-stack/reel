@@ -396,37 +396,50 @@ edited.
 
 ## Phones and tablets
 
-The same build lays itself out by the stage's width (`formFactor` in `model/layout.ts`):
+The same build lays itself out by the stage's width, and its height for a phone held sideways
+(`formFactor` in `model/layout.ts`). On a phone and a tablet every control on the bars (the top bar,
+the playback bar, the tabs) is a finger's target, at least 44px (`metrics.target`, `TOUCH_TARGET`)
+with no help from the tap's reach: the bars draw in `fingerTheme` (the theme with `spacing.xs` grown
+so a small button, tab and select are 20 + 2 × 12 = 44px tall) and their `IconButton`s take
+`size={metrics.target}`.
 
-| Width | Form | Layout |
+| Window | Form | Layout |
 | --- | --- | --- |
-| under 600 | phone | One column: the top bar, the preview full width (its height from the picture's aspect), the transport, a compact timeline, and a bottom tab bar (`metrics.tabBar` 56) |
-| 600 to 1024 | tablet | The top bar; on the left the preview, the transport and the timeline (38% of the column); on the right one panel column (`tabletPanelWidth`: 38% of the width, 300 to 400) |
-| over 1024 | desktop | Unchanged |
+| under 600 wide | phone | One column: the top bar (`metrics.compactTop` 48), the preview full width (its height from the picture's aspect), the playback bar, the timeline or a panel in its place, and a bottom tab bar (`metrics.tabBar` 56) |
+| 600 to 1024 wide, under 600 tall and wider than tall | landscape | A phone held sideways: on the left the top bar, the preview and the playback bar in one row (`landscapeLayout`); on the right (`landscapePanelWidth`: 42% of the width, 300 to 420) the tabs over the timeline or a panel |
+| 600 to 1024 wide | tablet | The top bar; on the left the preview, the playback bar and the timeline (38% of the column); on the right one panel column (`tabletPanelWidth`: 38% of the width, 300 to 400) under two rows of panel tabs |
+| over 1024 wide | desktop | Unchanged |
 
-- **The tab bar** (phone): **Layers**, **Inputs**, **Presets**, **Ask AI**, **Code** and **Export**,
-  each a 22px icon over a `sm` label, the active one's icon in `look.accent`. Layers stays lit for
-  the inspector, assets and files. A tab opens its panel in a tv-ui `Sheet` docked at the bottom
-  (62% of the height), with tv-ui's drag-to-close pill (a drag down of 120px, or a flick, closes it)
-  and no shade, so the preview plays on above it. The sheet is modal: a tap above it closes it.
-  Export opens the export dialog.
-- **The panel tabs:** in the sheet and the tablet's column, a `pill` `Tabs` row of every panel
-  (Layers, Inspector, Inputs, Presets, Ask AI, Code, Assets, Files) that a finger swipes sideways.
-  It is wider than the panel and scrolls (`width` and `clip`); its fill slides with `tabsIndicator()`,
-  scrolls with the tabs, and a panel picked out of view by the app
-  scrolls into view as the fill slides there. A label takes the selected ink as the fill covers it.
+- **The playback bar** (`ui/Playback.tsx`, phone and tablet: `metrics.playback` 104; sideways: one
+  row, `metrics.playbackRow` 52), for one thumb: a scrubber as wide as the bar (tv-ui's base
+  `Slider`, 44px tall, its thumb the playhead: a bar in `look.accent` as tall as a track; a tap jumps
+  there, a drag scrubs, the arrows step a frame), under it the time and the length in `MONO`, One
+  frame back, **Play** (`metrics.play` 52, the primary fill) and One frame on in the middle, and Loop
+  and **Tools** (`slidersHorizontal`) at the end. Tools opens a tv-ui `Sheet` docked at the bottom
+  with its drag pill: the preview's quality (Full, 1/2, 1/4), zoom out, fit (its percent), zoom in and
+  the safe area; the timeline's zoom out, fit, zoom in and snapping; split, marker, the first and the
+  last frame; and the sound. Each is an icon over its name, 64px tall, four to a row, a 1px `frame`
+  border, the active ones' icons in `look.accent`.
+- **The tab bar** (phone at the bottom, sideways atop the side column): **Timeline**, **Layers**,
+  **Inputs**, **Presets**, **Ask AI** and **Code**, each a 22px icon (`metrics.tabIcon`) over a `sm`
+  label, the active one's icon in `look.accent`. A tab shows its panel in the timeline's place, so the
+  preview and the playback bar stay in view and in reach (nothing modal, nothing over the picture);
+  Timeline shows the timeline again. Layers stays lit for the inspector, assets and files, which a
+  row of `pill` `Tabs` over the panel picks.
+- **The tablet's panel tabs:** its eight panels in two rows of `pill` `Tabs`, 44px tall, all in view:
+  Layers, Inspector, Assets, Files; Inputs, Presets, Ask AI, Code. The selected one's fill slides
+  with `tabsIndicator()`.
 - **The top bar** (`CompactTopBar`): the composition `Select` (names cut with an ellipsis to fit),
-  Undo, Redo, on a tablet Problems and Export, and a **More** `IconButton` (`ellipsisVertical`) with
-  a tv-ui `Menu`: Projects, New project, Gallery, Problems (phone), Language, Theme, and
-  Shortcuts where there is a keyboard.
-- **The transport** keeps one row: its controls are a `HostList` that swipes sideways when they do
-  not fit; the volume slider is left out on touch (the device has its own).
+  Undo, Redo, on a phone the Export icon (`upload`) and on a tablet Problems and Export, and a
+  **More** `IconButton` (`ellipsisVertical`) with a tv-ui `Menu`: Projects, New project, Gallery,
+  Problems (phone), Language, Theme, and Shortcuts where there is a keyboard.
 - **Dialogs** are as wide as the stage on touch (`useDialogFit`), docked at the bottom by tv-ui,
   their bodies at most 70% of the height, and every body scrolls when its panel would not fit.
 - **Insets and the keyboard:** the page asks for `viewport-fit=cover`; the safe area's insets
-  (`env(safe-area-inset-*)`, read by `lib/device.ts`) pad the top bar, the tab bar and the sheet.
-  The stage ends above an on-screen keyboard (from `visualViewport`), so a docked sheet and the
-  field being edited move up with it.
+  (`env(safe-area-inset-*)`, read by `lib/device.ts`) pad the top bar, the tab bar, the side column
+  and the sheets. The stage ends above an on-screen keyboard (from `visualViewport`); on a phone,
+  while a panel is open and the keyboard is up, the preview and the playback bar fold away so the
+  field and the tab bar stay in view above it.
 
 ### Touch
 
@@ -441,9 +454,10 @@ whatever the width:
   touch each other keep their own 32px each. Never pad a control's box only to catch a finger.
 - **Type:** `sm` 14/20, `md` 15/20, `lg` 18/24. **Spacing:** `xs` 6, `sm` 10, `md` 14, `lg` 20,
   `xl` 32, so a small button, tab, select and field are 20 + 2 × 6 = 32px tall: as tall as a row.
-- **Metrics:** top bar 44, transport 40, panel header 36; row 32; `icon` 32 (every `IconButton`'s
-  least size; 26 with a mouse; its glyph 60% of it); asset row 44 with a 34×34 thumbnail; ruler 26;
-  track 32; tab bar 52; code 13px on 20px lines. Preview handles are 11px with a 22px catch; clip
+- **Metrics:** top bar 44 (48 on a phone or a tablet, with 44px controls), transport 40, panel
+  header 36; row 32; `icon` 32 (every `IconButton`'s least size; 26 with a mouse; its glyph 60% of
+  it); asset row 44 with a 34×34 thumbnail; ruler 26; track 40; tab bar 56; code 13px on 20px lines.
+  The bars of a phone and a tablet are 44px and more (above). Preview handles are 11px with a 22px catch; clip
   ends, keyframes and markers catch a finger at 14 to 22px.
 - **Dialogs:** a dialog's body scrolls when the panel would not fit the screen (a phone held
   sideways, the keyboard up; `useDialogFit`'s `fits`, from the panel's and the body's layouts), so
@@ -491,12 +505,15 @@ worker keeps the app shell, so it opens with no network.
 - Colors, radii, line widths and sizes come from the theme, `useLook()`, `metrics` or `LINE`; no
   one-off literal values. A literal color is allowed only for what the user makes (a new layer's
   color, the color picker's swatches).
-- Before a change to the UI goes out, compare its screenshots with the existing screens (desktop and
-  a 390x844 phone) and fix what does not match.
+- Before a change to the UI goes out, compare its screenshots with the existing screens (desktop, a
+  390x844 and a 360x780 phone, a phone held sideways at 844x390 and an 820x1180 tablet) and fix
+  what does not match.
 - tv-ui components only; no DOM layer.
 - No scale on focus or hover; no shadows.
-- Under a finger, controls are compact (`metrics.row`, `metrics.icon`: 32px) and take taps within
-  12px around them (tv-ui's touch reach); never pad a box only to catch a finger.
+- Under a finger, the controls in panels and lists are compact (`metrics.row`, `metrics.icon`: 32px)
+  and take taps within 12px around them (tv-ui's touch reach); never pad a box only to catch a
+  finger. The bars of a phone and a tablet (top bar, playback bar, tabs, tools) are a finger's
+  target, 44px or more (`metrics.target`, `fingerTheme`), and their browser test checks it.
 - Every string goes through `t()` in English and Vietnamese.
 - A theme or language switch changes the app in place, never by drawing it again: `useTheme()`,
   `useLook()` and `useCodeColors()` are live and `t()` reads the language, so read a token or a

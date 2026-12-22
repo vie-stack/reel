@@ -133,9 +133,25 @@ async function boot(): Promise<void> {
     };
     return look(renderer.root as Drawn);
   };
+  // For the touch tests: every enabled control drawn on the screen, its label and where it is, so a
+  // test checks a finger's target size and that nothing runs past the window's edges.
+  const targetsOf = () => {
+    const out: { label: string; x: number; y: number; width: number; height: number }[] = [];
+    const walk = (node: Drawn) => {
+      const meta = metaOf(node);
+      if (meta?.kind === "focusable" && !meta.props.disabled) {
+        const b = app.bounds?.(node as never);
+        const label: unknown = meta.props.label;
+        if (b && b.width > 0 && b.height > 0) out.push({ label: typeof label === "string" ? label : "", ...b });
+      }
+      for (const child of node.children) walk(child as Drawn);
+    };
+    walk(renderer.root as Drawn);
+    return out;
+  };
   // The settings a test switches as the top bar does (in place, with nothing made again), and both
   // themes' colors, so it can tell one left over from the other.
-  Object.assign(globalThis, { __studio: studio, __studioPlace: placeOf, __studioSettings: { setLang, setTheme, palettes: { themes, looks } } });
+  Object.assign(globalThis, { __studio: studio, __studioPlace: placeOf, __studioTargets: targetsOf, __studioSettings: { setLang, setTheme, palettes: { themes, looks } } });
 
   // Fade the splash out once the WebGL canvas has painted its first frame.
   requestAnimationFrame(() => dismissSplash());

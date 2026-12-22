@@ -1,16 +1,26 @@
 import { expect, test } from "vitest";
-import { defaultPreviewQuality, formFactor, keyboardInset, phoneLayout, pinchStep, pixelRatioOf, tabletLayout, tabletStage, TOUCH_TARGET } from "./layout.ts";
+import { defaultPreviewQuality, formFactor, keyboardInset, landscapeLayout, phoneLayout, pinchStep, pixelRatioOf, tabletLayout, tabletStage, TOUCH_TARGET } from "./layout.ts";
 
 const bars = { top: TOUCH_TARGET + 8, transport: TOUCH_TARGET + 8, tabs: 56 };
 
 test("the width picks the form factor: phone under 600, tablet to 1024, desktop past it", () => {
-  expect(formFactor(390)).toBe("phone");
+  expect(formFactor(390, 844)).toBe("phone");
   expect(formFactor(599)).toBe("phone");
   expect(formFactor(600)).toBe("tablet");
   expect(formFactor(820)).toBe("tablet");
   expect(formFactor(1024)).toBe("tablet");
   expect(formFactor(1025)).toBe("desktop");
   expect(formFactor(1440)).toBe("desktop");
+});
+
+test("a short window wider than tall, up to a tablet's width, is a phone held sideways", () => {
+  expect(formFactor(844, 390)).toBe("landscape");
+  expect(formFactor(932, 430)).toBe("landscape");
+  expect(formFactor(667, 375)).toBe("landscape");
+  expect(formFactor(820, 1180)).toBe("tablet");
+  expect(formFactor(1024, 700)).toBe("tablet");
+  expect(formFactor(1180, 500)).toBe("desktop");
+  expect(formFactor(560, 400)).toBe("phone");
 });
 
 test("a phone stacks the bars, the picture, the transport and the timeline, with the tabs on the bottom inset", () => {
@@ -22,24 +32,45 @@ test("a phone stacks the bars, the picture, the transport and the timeline, with
   // The picture is as tall as a 16:9 frame that fills the width, plus a margin.
   expect(l.preview.height).toBe(Math.round(390 / (16 / 9)) + 24);
   expect(l.transport.y).toBe(l.preview.y + l.preview.height);
-  expect(l.timeline.y).toBe(l.transport.y + l.transport.height + 1);
-  expect(l.timeline.height).toBeGreaterThanOrEqual(96);
+  expect(l.body.y).toBe(l.transport.y + l.transport.height + 1);
+  expect(l.body.height).toBeGreaterThanOrEqual(96);
   expect(l.tabs.y + l.tabs.height).toBe(844);
   expect(l.tabs.height).toBe(56 + 34);
-  expect(l.timeline.y + l.timeline.height).toBe(l.tabs.y - 1);
-  expect(l.sheet).toBeGreaterThan(400);
-  expect(l.sheet).toBeLessThan(844 - 47);
+  expect(l.body.y + l.body.height).toBe(l.tabs.y - 1);
+});
+
+test("typing in a phone's panel folds the picture and the playback bar away for the keyboard", () => {
+  const l = phoneLayout(390, 500, 16 / 9, bars, undefined, true);
+  expect(l.preview.height).toBe(0);
+  expect(l.transport.height).toBe(0);
+  expect(l.body.y).toBe(bars.top + 1);
+  expect(l.body.y + l.body.height).toBe(l.tabs.y - 1);
+});
+
+test("a phone held sideways puts the picture and the playback bar on the left and the panels on the side", () => {
+  const insets = { top: 0, right: 47, bottom: 21, left: 47 };
+  const l = landscapeLayout(844, 390, bars, insets);
+  expect(l.top.x).toBe(47);
+  expect(l.preview.y).toBe(l.top.y + l.top.height + 1);
+  expect(l.transport.y).toBe(l.preview.y + l.preview.height);
+  expect(l.transport.y + l.transport.height).toBe(390 - 21);
+  expect(l.tabs.x).toBe(l.preview.x + l.preview.width + 1);
+  expect(l.tabs.x + l.tabs.width).toBe(844 - 47);
+  expect(l.panel.y).toBe(l.tabs.y + l.tabs.height + 1);
+  expect(l.panel.y + l.panel.height).toBe(390 - 21);
+  expect(l.tabs.width).toBeGreaterThanOrEqual(300);
+  expect(l.preview.height).toBeGreaterThan(200);
 });
 
 test("a tall picture on a phone leaves the timeline its room", () => {
   const l = phoneLayout(390, 700, 9 / 16, bars);
-  expect(l.timeline.height).toBeGreaterThanOrEqual(96);
+  expect(l.body.height).toBeGreaterThanOrEqual(96);
   expect(l.preview.height).toBeLessThanOrEqual(Math.round((700 - 56 - bars.top - bars.transport) * 0.55) + 1);
 });
 
 test("the keyboard's room shrinks the phone's column, never below zero", () => {
   const l = phoneLayout(390, 300, 16 / 9, bars);
-  expect(l.timeline.height).toBeGreaterThanOrEqual(0);
+  expect(l.body.height).toBeGreaterThanOrEqual(0);
   expect(l.tabs.y + l.tabs.height).toBe(300);
 });
 

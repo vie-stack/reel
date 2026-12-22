@@ -269,14 +269,19 @@ browsers); the dialog says so when it is missing.
 
 The studio works on a phone or a tablet in its browser, with the same projects and features:
 
-- **On a phone** (a window under 600 px wide) the preview is on top, full width, with the transport
-  and a short timeline under it. A tab bar at the bottom opens **Layers**, **Inputs**, **Presets**,
-  **Ask AI** and **Code** in a sheet that slides up over the timeline (swipe its tabs sideways for
-  the inspector, assets and files); drag its pill down or tap above it to close it.
-  **Export** opens the export dialog. **More** in the top bar holds Projects, New project, Gallery,
-  Problems, the language and the theme.
-- **On a tablet** (600 to 1024 px) the preview, transport and timeline are on the left and one panel
-  column is on the right, switched by its tabs.
+- **On a phone** (a window under 600 px wide) the preview is on top, full width, with the playback
+  bar under it: a scrubber as wide as the screen (tap to jump, drag to scrub), a large play button
+  between the frame steps, the loop, and **Tools**, a sheet with the preview's quality, zoom and safe
+  area, the timeline's zoom, snapping, split and marker, the first and last frame and the sound. A
+  tab bar at the bottom shows the **Timeline**, **Layers** (with the inspector, assets and files on
+  tabs above them), **Inputs**, **Presets**, **Ask AI** or **Code** under the playback bar, so the
+  picture and play stay in view. The export icon in the top bar opens the export dialog; **More**
+  holds Projects, New project, Gallery, Problems, the language and the theme.
+- **Held sideways** (up to 1024 px wide and under 600 px tall) the preview and the playback bar (one
+  row) are on the left, and the same tabs, the timeline and the panels on the right.
+- **On a tablet** (600 to 1024 px) the preview, the playback bar and the timeline are on the left and
+  one panel column is on the right, switched by two rows of tabs.
+- Every button on these bars is at least 44 px, big enough for a thumb.
 - **Touch:** drag a layer with one finger; pinch with two to zoom the preview or the timeline, and
   move two fingers to pan. Once the preview is zoomed in, one finger moves the picture too (it glides
   on when you let go), unless it starts on the selected layer, which it drags; a tap still selects a
@@ -286,8 +291,9 @@ The studio works on a phone or a tablet in its browser, with the same projects a
   the layers or the timeline) opens its menu: show or hide, split, show in the code, delete, and on
   the timeline lock and mute its track. Controls stay compact, and a tap just beside a small one
   (within 12 px) still presses it, unless a disabled button is nearer: a tap on a dimmed button does nothing. A dialog taller than the screen scrolls, and its buttons stay in view.
-- When the keyboard opens, the studio fits above it, so the field you type in stays in view.
-- The preview starts at 1/2 quality on a phone or a tablet; switch to Full in the transport.
+- When the keyboard opens, the studio fits above it, so the field you type in stays in view; on a
+  phone the preview steps aside while you type in a panel.
+- The preview starts at 1/2 quality on a phone or a tablet; switch to Full in **Tools**.
 - A finished export waits in the export dialog: **Share** hands it to another app (or the photos
   app) through the system's share sheet, **Save to device** downloads it.
 - Projects are kept in the browser (the File System Access API is not on phones).

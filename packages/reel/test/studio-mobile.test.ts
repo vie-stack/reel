@@ -1,10 +1,11 @@
-// The studio on a phone (390x844) and a tablet (820x1180), in a real browser with a touch screen:
-// the layouts, the bottom sheets and their pill, the on-screen keyboard, a finger dragging a layer,
-// two fingers zooming the preview, a long press for the layer menu, hit targets for a finger, clips
-// and keyframes dragged by touch onto the playhead, the preview's quality and the canvas's pixel
-// ratio; compact controls a tap beside presses, a Select and a close button in a dialog, and a
-// dialog that scrolls on a phone held sideways. It needs the built app (`pnpm build:studio`) and a
-// Chrome, and is skipped without one.
+// The studio on a phone (390x844 and 360x780), a phone held sideways (844x390) and a tablet
+// (820x1180), in a real browser with a touch screen: the layouts, every control on the bars a
+// finger's size (44 pixels or more) and inside the window, the panels in the timeline's place, the
+// scrubber, the tools sheet, the on-screen keyboard, a finger dragging a layer, two fingers zooming
+// the preview, a long press for the layer menu, clips and keyframes dragged by touch onto the
+// playhead, the preview's quality and the canvas's pixel ratio; a Select and a close button in a
+// dialog, and a dialog that scrolls on a phone held sideways. It needs the built app
+// (`pnpm build:studio`) and a Chrome, and is skipped without one.
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -109,6 +110,29 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
   };
   const idle = () => inPage("no write going on", "!__studio.busy() && !__studio.loading()");
 
+  /** The least side of a finger's target on the bars, without the tap's reach. */
+  const TARGET = 44;
+  /**
+   * Every control on the bars is at least a finger's target, every enabled control is inside the
+   * window, and the page does not scroll sideways. `bars` are the labels on the bars (a label that
+   * starts with "=" is matched whole); list rows and the timeline's track buttons keep their own size.
+   */
+  const fingerSized = async (width: number, height: number, bars: string[]) => {
+    for (const label of bars) {
+      const r = await settled(label);
+      expect(Math.min(r.width, r.height), label).toBeGreaterThanOrEqual(TARGET);
+      expect(r.x, label).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.width, label).toBeLessThanOrEqual(width);
+      expect(r.y + r.height, label).toBeLessThanOrEqual(height);
+    }
+    const targets = await page.evaluate<Array<Rect & { label: string }>>("__studioTargets()");
+    const outside = targets.filter((r) => r.x < -0.5 || r.y < -0.5 || r.x + r.width > width + 0.5 || r.y + r.height > height + 0.5).map((r) => r.label);
+    expect(outside).toEqual([]);
+    expect(await page.evaluate<number>("document.documentElement.scrollWidth")).toBe(width);
+  };
+  /** The labels on a phone's bars: the top bar, the playback bar and the tab bar. */
+  const PHONE_BARS = ["pop-up button", "Undo", "=Export", "=More", "Playhead", "=One frame back", "=Play", "=One frame on", "Loop", "=Tools", "=Timeline", "=Layers", "=Inputs", "=Presets", "=Ask AI", "=Code"];
+
   /** Opens the studio as a device of that size with a touch screen. */
   const device = async (width: number, height: number, scale = 2) => {
     await page.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: true });
@@ -140,19 +164,26 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
     // Each test starts with the sheet closed and the picture fitted, whatever the one before left.
     beforeEach(async () => {
       await page.evaluate("__studioViews.panel.set(null); __studioViews.preview.set({ zoom: null, panX: 0, panY: 0 }); true");
-      await inPage("the sheet closed", "!__studioPlace('Close', true)");
+      await inPage("the timeline in view", "__studioPlace('Timeline: left')");
       await wait(300);
     });
 
-    it("lays out the stage on top, the timeline below and the tab bar at the bottom, at 1/2 quality", async () => {
+    it("lays out the stage on top, the playback bar, the timeline and the tab bar at the bottom, at 1/2 quality", async () => {
       expect(await page.evaluate<boolean>("matchMedia('(pointer: coarse)').matches")).toBe(true);
       expect(await page.evaluate<string>("__studioViews.form()")).toBe("phone");
       expect(await page.evaluate<number>("__studio.previewQuality()")).toBe(0.5);
       const preview = await settled("Preview: click");
-      const timeline = await settled("Timeline");
+      const timeline = await settled("Timeline: left");
+      const play = await settled("=Play");
+      const scrubber = await settled("Playhead");
       expect(preview.width).toBe(390);
-      expect(timeline.y).toBeGreaterThan(preview.y + preview.height);
-      const tabs = await Promise.all(["=Inputs", "=Presets", "=Ask AI", "=Code", "=Export"].map(settled));
+      // The scrubber spans the bar; the play button sits under it, above the timeline.
+      expect(scrubber.y).toBeGreaterThanOrEqual(preview.y + preview.height);
+      expect(scrubber.width).toBeGreaterThan(390 - 40);
+      expect(play.y).toBeGreaterThan(scrubber.y);
+      expect(play.width).toBeGreaterThan(TARGET);
+      expect(timeline.y).toBeGreaterThan(play.y + play.height);
+      const tabs = await Promise.all(["=Timeline", "=Layers", "=Inputs", "=Presets", "=Ask AI", "=Code"].map(settled));
       for (const r of tabs) {
         expect(r.y + r.height).toBeLessThanOrEqual(844);
         expect(r.y).toBeGreaterThan(timeline.y);
@@ -160,21 +191,44 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
       expect(errors).toEqual([]);
     });
 
-    it("draws compact controls a finger still reaches: a tap beside one presses it", async () => {
-      // As compact as the desktop's, a little larger: the transport and the top bar's icon buttons.
-      for (const label of ["=Play", "Undo", "=More"]) {
-        const r = await settled(label);
-        expect(Math.min(r.width, r.height), label).toBeGreaterThanOrEqual(32);
-        expect(Math.max(r.width, r.height), label).toBeLessThan(44);
-      }
-      // A tap 5 px above More, in the top bar beside it, still opens its menu (tv-ui's touch reach).
-      const more = await settled("=More");
-      await touch("touchStart", [{ x: more.x + more.width / 2, y: more.y - 5 }]);
+    it("draws every control on its bars a finger's size, inside the window", async () => {
+      await fingerSized(390, 844, PHONE_BARS);
+    });
+
+    it("a tap on the scrubber moves the playhead there and a drag scrubs", async () => {
+      await page.evaluate("__studio.seek(0)");
+      const bar = await settled("Playhead");
+      const y = bar.y + bar.height / 2;
+      // The track runs between the thumb's half at each end.
+      const along = (ratio: number) => bar.x + bar.height / 2 + ratio * (bar.width - bar.height);
+      await touch("touchStart", [{ x: along(0.5), y }]);
       await touch("touchEnd", []);
-      await inPage("the menu", "__studioPlace('New project', true)");
-      await page.call("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", windowsVirtualKeyCode: 27 });
-      await page.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", windowsVirtualKeyCode: 27 });
-      await inPage("the menu closed", "!__studioPlace('New project', true)");
+      await inPage("the playhead in the middle", "Math.abs(__studio.frame() - 60) <= 2");
+      await drag({ x: along(0.5), y }, { x: along(0.9), y });
+      await inPage("the playhead near the end", "Math.abs(__studio.frame() - 107) <= 3");
+      expect(await page.evaluate("__studioViews.preview.now().zoom")).toBe(null);
+      await page.evaluate("__studio.seek(0)");
+    });
+
+    it("Tools opens a sheet with the rest of the transport, each a finger's size", async () => {
+      const safe = await page.evaluate<boolean>("__studio.safeArea()");
+      await tap("=Tools");
+      const button = await settled("=Safe area");
+      expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(TARGET);
+      for (const label of ["=Snapping", "=Marker", "=Start", "=End", "=Preview quality: 1/4"]) {
+        const r = await settled(label);
+        expect(Math.min(r.width, r.height), label).toBeGreaterThanOrEqual(TARGET);
+        expect(r.x + r.width, label).toBeLessThanOrEqual(390);
+      }
+      await tap("=Safe area");
+      await inPage("the guides toggled", `__studio.safeArea() === ${!safe}`);
+      await tap("=Preview quality: 1/4");
+      await inPage("a quarter's quality", "__studio.previewQuality() === 0.25");
+      await tap("=Preview quality: 1/2");
+      await inPage("half quality again", "__studio.previewQuality() === 0.5");
+      await tap("=Safe area");
+      await tap("=Close");
+      await inPage("the sheet closed", "!__studioPlace('Safe area', true)");
     });
 
     it("a tap on a transport button presses it and scrolls nothing", async () => {
@@ -201,33 +255,35 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
       await inPage("the dialog closed", "!__studioPlace('Create project', true)");
     });
 
-    it("opens a panel as a bottom sheet from its tab, and a drag down on the pill closes it", async () => {
+    it("a tab shows its panel in the timeline's place, with the picture and the playback bar still in view and in reach", async () => {
+      const preview = await settled("Preview: click");
+      const play = await settled("=Play");
       await tap("=Layers");
-      await inPage("the sheet open", "__studioPlace('Close', true)");
-      const pill = await settled("=Close");
-      expect(pill.y).toBeLessThan(844 / 2);
-      // The rows in the sheet are compact, as on the desktop, a little larger.
+      // The layers, under a row of tabs for the panels that go with them.
       const row = await settled("box");
+      expect(row.y).toBeGreaterThan(play.y + play.height);
       expect(row.height).toBeGreaterThanOrEqual(32);
-      await drag(middle(pill), { x: pill.x + pill.width / 2, y: pill.y + 300 }, 10);
-      await inPage("the sheet closed", "!__studioPlace('Close', true)");
-    });
-
-    it("closes the sheet when a finger taps the preview above it", async () => {
-      const before = source();
-      await tap("=Inputs");
-      await settled("=Close");
-      const pane = await settled("Preview: click");
-      await touch("touchStart", [{ x: pane.x + 20, y: pane.y + 20 }]);
-      await touch("touchEnd", []);
-      await inPage("the sheet closed", "!__studioPlace('Close', true)");
+      const inspector = await settled("Inspector, tab");
+      expect(inspector.height).toBeGreaterThanOrEqual(TARGET);
+      expect(await settled("Preview: click")).toEqual(preview);
+      // Play still plays with a panel open.
+      await tap("=Play");
+      await inPage("playing", "__studio.playing()");
+      await tap("=Pause");
+      await inPage("paused", "!__studio.playing()");
+      expect(await page.evaluate("__studioViews.panel.now()")).toBe("layers");
+      await tap("Inspector, tab");
+      await inPage("the inspector", "__studioViews.panel.now() === 'inspector'");
+      await tap("=Code");
+      await inPage("the code panel", "__studioPlace('Code of scene.ts')");
+      await tap("=Timeline");
+      await inPage("the timeline again", "__studioPlace('Timeline: left') && !__studioPlace('Code of scene.ts')");
       expect(await page.evaluate("__studioViews.panel.now()")).toBe(null);
-      expect(source()).toBe(before);
     });
 
-    it("moves the sheet and the tab bar above the on-screen keyboard", async () => {
-      await tap("=Inputs");
-      const pill = await settled("=Close");
+    it("folds the picture away while a panel's field is typed in, above the on-screen keyboard", async () => {
+      await tap("=Code");
+      await settled("Code of scene.ts");
       // The keyboard covers the bottom 340 px of the window without resizing it, as on a phone.
       await page.evaluate(`(() => {
         const height = Object.getOwnPropertyDescriptor(VisualViewport.prototype, "height").get;
@@ -236,19 +292,18 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
         visualViewport.dispatchEvent(new Event("resize"));
         return true;
       })()`);
-      await inPage("the stage above the keyboard", "__studioPlace('Close', true) && __studioPlace('Close', true).y < " + pill.y);
-      const export_ = await place("=Export");
-      // The tab bar is hidden by the sheet or above the keyboard, never under it.
-      if (export_) expect(export_.y + export_.height).toBeLessThanOrEqual(844 - 340);
-      const moved = await settled("=Close");
-      expect(moved.y + moved.height).toBeLessThanOrEqual(844 - 340);
+      await inPage("the picture folded away", "!__studioPlace('Preview: click') && !__studioPlace('=Play')");
+      // The panel right under the top bar, the tab bar above the keyboard.
+      const panel = await settled("Code of scene.ts");
+      expect(panel.y).toBeLessThan(120);
+      const tab = await settled("=Code");
+      expect(tab.y + tab.height).toBeLessThanOrEqual(844 - 340);
       await page.evaluate(`(() => {
         globalThis.__keyboard = 0;
         visualViewport.dispatchEvent(new Event("resize"));
         return true;
       })()`);
-      // The sheet back down (a share of the stage's height, which grows by the keyboard's again).
-      await inPage("the stage back", "__studioPlace('Close', true)?.y >= " + (moved.y + 100));
+      await inPage("the picture back", "__studioPlace('Preview: click') && __studioPlace('Play', true)");
       expect(await page.evaluate<number>("innerHeight")).toBe(844);
     });
 
@@ -364,7 +419,6 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
 
     it("a long press on a layer opens its menu, and Show in the code opens the code panel", async () => {
       await tap("=Layers");
-      await settled("=Close");
       await page.evaluate("__studio.select(null)");
       const row = await settled("box");
       await longPress(middle(row));
@@ -425,8 +479,44 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
     });
   });
 
+  describe("a small phone (360x780)", () => {
+    beforeAll(() => device(360, 780), 60_000);
+
+    it("draws every control on its bars a finger's size, inside the window", async () => {
+      expect(await page.evaluate<string>("__studioViews.form()")).toBe("phone");
+      await fingerSized(360, 780, PHONE_BARS);
+      await tap("=Tools");
+      await settled("=Safe area");
+      await fingerSized(360, 780, ["=Zoom out", "=Safe area", "=Snapping", "=Split", "=End"]);
+      await tap("=Close");
+      await inPage("the sheet closed", "!__studioPlace('Safe area', true)");
+      expect(errors).toEqual([]);
+    });
+  });
+
   describe("a phone held sideways (844x390)", () => {
     beforeAll(() => device(844, 390), 60_000);
+
+    it("puts the picture and the playback bar on the left and the tabs and panels on the side", async () => {
+      await page.evaluate("__studioViews.panel.set(null); true");
+      expect(await page.evaluate<string>("__studioViews.form()")).toBe("landscape");
+      const preview = await settled("Preview: click");
+      const play = await settled("=Play");
+      const timeline = await settled("Timeline: left");
+      const tab = await settled("=Code");
+      expect(preview.x).toBe(0);
+      expect(preview.height).toBeGreaterThan(200);
+      expect(play.y).toBeGreaterThanOrEqual(preview.y + preview.height);
+      expect(timeline.x).toBeGreaterThan(preview.x + preview.width);
+      expect(tab.x).toBeGreaterThan(preview.x + preview.width);
+      await fingerSized(844, 390, PHONE_BARS);
+      await tap("=Code");
+      await inPage("the code panel", "__studioPlace('Code of scene.ts')");
+      expect((await settled("Code of scene.ts")).x).toBeGreaterThan(preview.x + preview.width);
+      expect(await settled("Preview: click")).toEqual(preview);
+      await tap("=Timeline");
+      await inPage("the timeline again", "__studioPlace('Timeline: left') && !__studioPlace('Code of scene.ts')");
+    });
 
     it("keeps a dialog's footer on the screen and swipes its body", async () => {
       await tap("=Export");
@@ -451,7 +541,7 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
       expect(await page.evaluate<string>("__studioViews.form()")).toBe("tablet");
       expect(await page.evaluate<number>("__studio.previewQuality()")).toBe(0.5);
       const preview = await settled("Preview: click");
-      const timeline = await settled("Timeline");
+      const timeline = await settled("Timeline: left");
       expect(preview.x).toBe(0);
       expect(preview.x + preview.width).toBeLessThan(820 - 280);
       expect(timeline.y).toBeGreaterThan(preview.y + preview.height);
@@ -459,24 +549,20 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
       const row = await settled("box");
       expect(row.x).toBeGreaterThan(preview.x + preview.width);
       expect(row.height).toBeGreaterThanOrEqual(32);
-      // The panel tabs are a row a finger swipes: the Code tab is past the right edge at first.
-      const first = await settled("Layers, tab");
-      expect((await settled("Code, tab")).x).toBeGreaterThan(820 - 40);
-      await drag({ x: 800, y: first.y + first.height / 2 }, { x: 520, y: first.y + first.height / 2 });
-      await inPage("the Code tab in view", "__studioPlace('Code, tab').x + __studioPlace('Code, tab').width <= 820");
-      await wait(600);
+      // The panels' eight tabs are two rows, all in view: none past the column's edge.
+      const tabs = await Promise.all(["Layers, tab", "Inspector, tab", "Assets, tab", "Files, tab", "Inputs, tab", "Presets, tab", "Ask AI, tab", "Code, tab"].map(settled));
+      for (const r of tabs) {
+        expect(r.x).toBeGreaterThan(preview.x + preview.width);
+        expect(r.x + r.width).toBeLessThanOrEqual(820);
+        expect(r.height).toBeGreaterThanOrEqual(TARGET);
+      }
       await tap("Code, tab");
       await inPage("the code panel", "__studioPlace('Code of scene.ts')");
       const code = await settled("Code of scene.ts");
       expect(code.x).toBeGreaterThan(preview.x + preview.width);
-      await drag({ x: first.x + 10, y: first.y + first.height / 2 }, { x: 800, y: first.y + first.height / 2 });
-      await wait(600);
       await tap("Layers, tab");
       await inPage("the layers again", "!__studioPlace('Code of scene.ts') && __studioPlace('box')");
-      for (const label of ["=Play", "Undo", "=More", "=Export"]) {
-        const r = await settled(label);
-        expect(Math.min(r.width, r.height), label).toBeGreaterThanOrEqual(32);
-      }
+      await fingerSized(820, 1180, ["pop-up button", "Undo", "=More", "=Export", "No problems", "Playhead", "=One frame back", "=Play", "=One frame on", "Loop", "=Tools"]);
     });
 
     it("a long press on the preview opens the layer's menu", async () => {

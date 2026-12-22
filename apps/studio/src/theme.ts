@@ -211,6 +211,8 @@ export const metrics = {
   row: TOUCH ? TOUCH_CONTROL : 24,
   /** An icon button's side (its glyph is 60% of it). */
   icon: TOUCH ? TOUCH_CONTROL : 26,
+  /** The volume slider's square thumb, on its 4-pixel track. */
+  volumeThumb: 10,
   /** The phone's bottom tab bar (above the home bar's inset). */
   tabBar: 56,
   /**

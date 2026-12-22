@@ -244,6 +244,16 @@ a `muted` fill while it loads, and is drawn with `fit="cover"`.
 - In the static studio, an example's files resolve from its player folder, the same as the player's;
   a browser project's from `project/<id>/`, served by the service worker.
 
+## The volume
+
+Beside the mute button, on a desktop transport bar wider than 820, the master volume is tv-ui's
+base `Slider`, drawn like the scrubber: 56 wide, a 4px track (`muted`, filled in `look.accent`, or
+`mutedForeground` while muted) centered in a box as tall as an icon button (`metrics.icon`), which
+the pointer takes whole, and a 10px square thumb (`metrics.volumeThumb`). A click jumps there, a
+drag follows, the arrows step 5%. Keyboard focus draws the outer ring around the box and turns the
+thumb `foreground`; hover tints the box's fill only. Never a solid block as tall as the icon. Phones
+and tablets have no volume slider: the Tools sheet has the sound's on and off.
+
 ## The preview quality
 
 A compact `Select` in the transport bar (64 wide, sm) sets how many pixels the player draws:

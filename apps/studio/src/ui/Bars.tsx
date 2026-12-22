@@ -2,8 +2,8 @@
 // export; the one under the preview plays the video and zooms the picture and the timeline (on the
 // desktop; a phone and a tablet have the playback bar of ui/Playback.tsx).
 import { Show, type Element } from "solid-js";
-import { Box, createMenuTrigger, Focusable, HostList, type HostKeyEvent, type HostNode } from "@tv-ui/base";
-import { Button, Menu, Select, ThemeProvider, Tooltip, useTheme, type IconData, type MenuEntry } from "@tv-ui/component";
+import { Box, createMenuTrigger, HostList, Slider as BaseSlider, useFocusVisible, type HostNode } from "@tv-ui/base";
+import { Button, focusRing, Menu, noRing, Select, ThemeProvider, Tooltip, useTheme, type IconData, type MenuEntry } from "@tv-ui/component";
 import { bookmark, chevronLeft, chevronRight, circleHelp, ellipsisVertical, maximize, minus, moon, pause, play, plus, repeat, skipBack, skipForward, sun, upload, volume1, volume2, volumeX } from "@tv-ui/component/icons";
 import { lang, problems, setLang, t } from "../i18n/index.ts";
 import type { Cell } from "../lib/cell.ts";
@@ -11,8 +11,8 @@ import { timecode } from "../model/time.ts";
 import type { FormFactor } from "../model/layout.ts";
 import { FIT, placeOf, zoomView, type View } from "../model/view.ts";
 import { PREVIEW_QUALITIES, type PreviewQuality, type Studio } from "../studio.ts";
-import { cursors, fieldStyle, fingerTheme, LINE, metrics, setTheme, themeName, TOUCH, useLook } from "../theme.ts";
-import { createDrag, IconButton, Label } from "./parts.tsx";
+import { cursors, fingerTheme, metrics, setTheme, themeName, TOUCH, useLook } from "../theme.ts";
+import { IconButton, Label } from "./parts.tsx";
 import { zoomTimeline, type TimelineView } from "./Timeline.tsx";
 
 export const TOP = metrics.topBar;
@@ -185,10 +185,53 @@ function CompactTopBar(props: {
   );
 }
 
-export function TransportBar(props: { studio: Studio; width: number; view: Cell<View>; timeline: TimelineView; pane: () => { width: number; height: number } }): Element {
+/** The volume slider's length, its thumbs included. */
+const VOLUME_LENGTH = 56;
+/** Its track's thickness, as thin as the scrubber's. */
+const VOLUME_TRACK = 4;
+
+/**
+ * The master volume: a thin track in the accent (muted: the muted text color) with a small square thumb,
+ * in a box as tall as an icon button, which the pointer takes whole. A click jumps there, a drag follows,
+ * the arrows step 5%, Page Up and Down 20%. Focus from the keys shows the outer ring around it; hover tints its fill.
+ */
+function VolumeSlider(props: { studio: Studio }): Element {
   const theme = useTheme();
   const c = theme.colors;
   const look = useLook();
+  const visible = useFocusVisible();
+  const s = props.studio;
+  const level = () => (s.muted() ? 0 : s.volume());
+  const thumb = metrics.volumeThumb;
+  return (
+    <BaseSlider
+      label={t("masterVolume")}
+      length={VOLUME_LENGTH}
+      min={0}
+      max={1}
+      step={0.05}
+      largeStep={4}
+      value={level()}
+      onValueChange={(v) => typeof v === "number" && s.setVolume(v)}
+      formatValue={(v) => `${Math.round(v * 100)}%`}
+      trackThickness={VOLUME_TRACK}
+      thumbSize={metrics.icon}
+      trackColor={c.muted}
+      rangeColor={s.muted() ? c.mutedForeground : look.accent}
+      cursor={cursors.action}
+      style={{ border: noRing(theme), $focus: { border: focusRing(theme) } }}
+      thumb={(k) => (
+        <Box width={k.size} height={k.size} direction="row" justify="center" align="center">
+          <Box width={thumb} height={thumb} color={visible() && k.active ? c.foreground : s.muted() ? c.mutedForeground : look.accent} />
+        </Box>
+      )}
+    />
+  );
+}
+
+export function TransportBar(props: { studio: Studio; width: number; view: Cell<View>; timeline: TimelineView; pane: () => { width: number; height: number } }): Element {
+  const theme = useTheme();
+  const c = theme.colors;
   const { studio: s, timeline } = props;
   const picture = () => s.config.now() ?? { width: 1920, height: 1080 };
   const zoom = (factor: number) => props.view.update((v) => zoomView(v, factor, props.pane().width / 2, props.pane().height / 2, picture(), props.pane()));
@@ -197,27 +240,6 @@ export function TransportBar(props: { studio: Studio; width: number; view: Cell<
   const showVolBar = () => props.width > 820 && !TOUCH;
   const fps = () => s.config()?.fps ?? 30;
   const volIcon = () => (s.muted() || s.volume() <= 0 ? volumeX : s.volume() < 0.5 ? volume1 : volume2);
-  const volBarW = 48;
-  const volDrag = createDrag<true>({
-    start(e) {
-      s.setVolume(Math.max(0, Math.min(1, e.x / volBarW)));
-      return true;
-    },
-    move(_on, _dx, _dy, e) {
-      s.setVolume(Math.max(0, Math.min(1, e.x / volBarW)));
-    },
-  });
-  const onVolKey = (e: HostKeyEvent): boolean => {
-    if (e.key === "ArrowLeft") {
-      s.setVolume(s.volume.now() - 0.1);
-      return true;
-    }
-    if (e.key === "ArrowRight") {
-      s.setVolume(s.volume.now() + 0.1);
-      return true;
-    }
-    return false;
-  };
   const hasMarkerHere = () => s.markers().some((m) => m.frame === s.frame());
 
   const start = () => (
@@ -230,17 +252,7 @@ export function TransportBar(props: { studio: Studio; width: number; view: Cell<
       <IconButton side="top" icon={repeat} active={s.loop()} label={t(s.loop() ? "loopOn" : "loopOff")} shortcut="L" onPress={() => s.loop.update((on) => !on)} />
       <IconButton side="top" icon={volIcon()} active={!s.muted() && s.volume() > 0 && s.playing()} label={t(s.muted() ? "unmuteAudio" : "muteAudio")} onPress={s.toggleMute} />
       <Show when={showVolBar()}>
-        <Focusable
-          width={volBarW}
-          height={14}
-          cursor={cursors.action}
-          label={`${t("masterVolume")}: ${Math.round((s.muted() ? 0 : s.volume()) * 100)}%`}
-          onKeyDown={onVolKey}
-          {...volDrag}
-          style={fieldStyle(theme)}
-        >
-          <Box x={LINE} y={LINE} width={Math.round((volBarW - 2 * LINE) * (s.muted() ? 0 : s.volume()))} height={14 - 2 * LINE} color={s.muted() ? c.mutedForeground : look.accent} />
-        </Focusable>
+        <VolumeSlider studio={s} />
       </Show>
       <Box width={6} height={1} />
       <Label mono>{`${timecode(s.frame(), fps())}  ${String(s.frame()).padStart(4)}`}</Label>

@@ -160,6 +160,41 @@ describe.skipIf(!ready)("the studio app", { timeout: 90_000 }, () => {
     await mouse("mouseMoved", 4, 450);
   });
 
+  it("the volume is a thin track centered on the mute button, in a box the pointer takes whole", async () => {
+    await page.evaluate("__studio.setVolume(1)");
+    await inPage("the volume slider", `__studioPlace("Preview volume")`);
+    type Rect = { x: number; y: number; width: number; height: number };
+    const box = (await page.evaluate<Rect>(`__studioPlace("Preview volume")`))!;
+    const mute = (await page.evaluate<Rect>(`__studioPlace("Mute preview audio")`))!;
+    // As tall as the icon button beside it, and their middles in line.
+    expect(box.height).toBeGreaterThanOrEqual(mute.height);
+    expect(Math.abs(box.y + box.height / 2 - (mute.y + mute.height / 2))).toBeLessThanOrEqual(1);
+    // A column a quarter along, away from the thumb (at the end): only the track's few rows differ
+    // from the box's fill above it, never a block as tall as the icon.
+    await mouse("mouseMoved", 4, 450);
+    await wait(400);
+    const shot = pngPixels(Buffer.from(await page.screenshot(1440, 900)));
+    const at = (x: number, y: number) => {
+      const i = (y * shot.width + x) * shot.channels;
+      return [shot.data[i]!, shot.data[i + 1]!, shot.data[i + 2]!];
+    };
+    const x = Math.round(box.x + box.width / 4);
+    const top = at(x, Math.ceil(box.y) + 2);
+    let rows = 0;
+    for (let y = Math.ceil(box.y) + 2; y < Math.floor(box.y + box.height) - 2; y++) {
+      const p = at(x, y);
+      if (Math.abs(p[0]! - top[0]!) + Math.abs(p[1]! - top[1]!) + Math.abs(p[2]! - top[2]!) > 12) rows++;
+    }
+    expect(rows).toBeGreaterThan(0);
+    expect(rows).toBeLessThanOrEqual(6);
+    // A click near the box's bottom edge, off the track, still sets the volume there.
+    await mouse("mousePressed", x, Math.floor(box.y + box.height) - 2, 1);
+    await mouse("mouseReleased", x, Math.floor(box.y + box.height) - 2);
+    await inPage("the volume set by the click", "__studio.volume() < 0.5");
+    await page.evaluate("__studio.setVolume(1)");
+    await mouse("mouseMoved", 4, 450);
+  });
+
   it("the wheel zooms the preview and the timeline, and scrolls the code", async () => {
     const wheel = async (label: string, deltaY: number, modifiers = 0) => {
       const r = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`__studioPlace(${JSON.stringify(label)})`);

@@ -14,7 +14,7 @@ export {
   type VideoContent,
   type Draw,
 } from "./core/composition.ts";
-export type { InputProps, InputValue, PropField, PropsSchema } from "./core/props.ts";
+export type { FieldValue, InputProps, InputValue, PropField, PropsOf, PropsSchema } from "./core/props.ts";
 export type { MeasureStyle, SequenceBuild, Stage, StageNodeProps, TextFit } from "./draw/stage.ts";
 export type { Node, NodeProps } from "@js-stack/renderer";
 

@@ -9,7 +9,7 @@ import { discardEarly } from "./chrome.js";
 import { request } from "./client.js";
 import { errorJson } from "./errors.js";
 import { renderSheet, renderStill, renderVideo, type SheetOptions, type StillOptions, type VideoOptions } from "./render.ts";
-import { launch, stopwatch, type Session, type Timings } from "./session.ts";
+import { launch, stopwatch, type Project, type Session, type Timings } from "./session.ts";
 
 export interface DaemonOptions {
   socket: string;
@@ -20,13 +20,20 @@ export interface DaemonOptions {
 }
 
 /** What a client sends. */
+/** What every request that opens a composition names: its entry, public folder and input props (`--props`). */
+interface Opened {
+  entry: string;
+  publicDir: string | null;
+  props?: Record<string, unknown>;
+}
+
 export type DaemonRequest =
   | { cmd: "ping" }
   | { cmd: "stop" }
-  | { cmd: "still"; entry: string; publicDir: string | null; still: StillOptions }
-  | { cmd: "sheet"; entry: string; publicDir: string | null; sheet: SheetOptions }
-  | { cmd: "check"; entry: string; publicDir: string | null; check: CheckRunOptions }
-  | { cmd: "render"; entry: string; publicDir: string | null; video: VideoOptions };
+  | (Opened & { cmd: "still"; still: StillOptions })
+  | (Opened & { cmd: "sheet"; sheet: SheetOptions })
+  | (Opened & { cmd: "check"; check: CheckRunOptions })
+  | (Opened & { cmd: "render"; video: VideoOptions });
 
 export async function runDaemon(o: DaemonOptions): Promise<void> {
   if (existsSync(o.socket)) {
@@ -61,18 +68,25 @@ export async function runDaemon(o: DaemonOptions): Promise<void> {
     }
     const timings: Timings = {};
     const lap = stopwatch(timings);
+    let opened: Project | null = null;
     const open = async () => {
-      const project = await session.open(req.entry, req.publicDir);
+      const project = await session.open(req.entry, req.publicDir, req.props);
+      opened = project;
       const rebuilt = await project.refresh();
       lap(rebuilt ? "rebuild" : "up to date");
       return project;
     };
-    // A check reports a composition that fails to build or start as a problem, not an error.
-    if (req.cmd === "check") return runCheck(open, req.entry, req.publicDir, req.check, timings);
-    const project = await open();
-    if (req.cmd === "still") return renderStill(project, req.still, timings);
-    if (req.cmd === "sheet") return renderSheet(project, req.sheet, timings);
-    return renderVideo(project, req.video, timings);
+    try {
+      // A check reports a composition that fails to build or start as a problem, not an error.
+      if (req.cmd === "check") return await runCheck(open, req.entry, req.publicDir, req.check, timings);
+      const project = await open();
+      if (req.cmd === "still") return await renderStill(project, req.still, timings);
+      if (req.cmd === "sheet") return await renderSheet(project, req.sheet, timings);
+      return await renderVideo(project, req.video, timings);
+    } finally {
+      // A composition set up with input props of its own is not kept: the next request likely has others.
+      if (req.props && opened) await session.drop(opened).catch(() => {});
+    }
   }
 
   server.on("connection", (socket: Socket) => {

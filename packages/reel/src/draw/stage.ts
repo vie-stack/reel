@@ -276,7 +276,7 @@ const LOAD_ALL: Record<string, unknown> = { loadAll: true };
 export async function mountStage(
   composition: Composition<Stage>,
   canvas: HTMLCanvasElement | OffscreenCanvas,
-  options?: { studio?: boolean; ratio?: number; props?: InputProps },
+  options?: { studio?: boolean; ratio?: number; props?: Record<string, unknown> | null },
 ): Promise<MountedStage> {
   const studio = options?.studio === true;
   const { width, height, background } = composition;

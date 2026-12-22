@@ -17,6 +17,7 @@ export type ErrorCode =
   | "template-not-found"
   | "target-not-empty"
   | "render-failed"
+  | "data-invalid"
   | "internal";
 
 export const ERROR_CODES: Record<ErrorCode, string>;

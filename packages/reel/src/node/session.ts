@@ -42,6 +42,8 @@ export interface ReelTab {
 export interface Project {
   entry: string;
   publicDir: string | null;
+  /** The input props its pages are set up with (`?props=`), when any are given. */
+  props: Record<string, unknown> | null;
   server: Server;
   /** The bundle's source map (page places to source lines), and the files the bundle read. */
   readonly map: SourceMap | null;
@@ -67,7 +69,10 @@ export interface Project {
 }
 
 export interface Session {
-  open(entry: string, publicDir: string | null): Promise<Project>;
+  /** The composition open with these input props (`props`: one row of a batch, or `--props`). */
+  open(entry: string, publicDir: string | null, props?: Record<string, unknown> | null): Promise<Project>;
+  /** Closes a project and forgets it: a batch's rows each open their own and drop it when done. */
+  drop(project: Project): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -85,15 +90,22 @@ export function launch(o: SessionOptions): Session {
   browser.catch(() => {});
   const projects = new Map<string, Promise<Project>>();
   return {
-    open(entry, publicDir) {
-      const key = `${resolve(entry)}\u0000${publicDir ?? ""}`;
+    open(entry, publicDir, props) {
+      const given = props && Object.keys(props).length ? props : null;
+      const key = `${resolve(entry)}\u0000${publicDir ?? ""}\u0000${given ? JSON.stringify(given) : ""}`;
       let p = projects.get(key);
       if (!p) {
-        p = openProject(browser, o.cacheDir, resolve(entry), publicDir);
+        p = openProject(browser, o.cacheDir, resolve(entry), publicDir, given);
         p.catch(() => projects.delete(key));
         projects.set(key, p);
       }
       return p;
+    },
+    async drop(project) {
+      for (const [key, p] of projects) {
+        if ((await p.catch(() => null)) === project) projects.delete(key);
+      }
+      await project.close();
     },
     async close() {
       for (const p of projects.values()) await (await p.catch(() => null))?.close();
@@ -107,6 +119,7 @@ async function openProject(
   cacheDir: string,
   entry: string,
   publicDir: string | null,
+  props: Record<string, unknown> | null = null,
 ): Promise<Project> {
   const built = await bundle(entry, cacheDir);
   let hash = createHash("sha1").update(built.code).digest("hex");
@@ -128,7 +141,7 @@ async function openProject(
       if (type === "error") errors.push(text);
       if (process.env.REEL_DEBUG) console.error(`[page ${type}] ${text}`);
     });
-    await page.navigate(server.url);
+    await page.navigate(props ? `${server.url}?props=${encodeURIComponent(JSON.stringify(props))}` : server.url);
     // Resolves when the composition is set up (or failed): `boot` sets one or the other.
     const started = await page.evaluate<{ error?: PageError; config?: ReelPage["config"]; timings?: ReelPage["timings"] }>(`
       new Promise((resolve) => {
@@ -161,6 +174,7 @@ async function openProject(
   const project: Project = {
     entry,
     publicDir,
+    props,
     server,
     get map() {
       return map;

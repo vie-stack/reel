@@ -48,11 +48,19 @@ export interface FastValues {
   pages?: string;
   segments?: string;
   queue?: string;
+  /** Input props, a JSON object (`--props`). */
+  props?: string;
+  /** A batch: the CSV or JSON file of rows (`--data`), the output folder and the file name pattern. */
+  data?: string;
+  out?: string;
+  name?: string;
 }
 
 export interface FastRequestBase {
   entry: string;
   publicDir: string | null;
+  /** Input props the composition is set up with (`--props`). */
+  props?: Record<string, unknown>;
 }
 
 /** A contact sheet's options (`reel sheet`, `reel check --sheet`). */
@@ -103,5 +111,7 @@ export function bits(value: string, flag: string): number;
 export function renderFormat(output: string | undefined, format: string | undefined): "mp4" | "webm" | "gif" | "png";
 export function publicDirOf(entryAbs: string, flag: string | undefined): string | null;
 export function frameRange(value: string | undefined): { from?: number; to?: number };
+/** `--props` as an object, or null when it is not given. */
+export function propsOf(value: string | undefined): Record<string, unknown> | null;
 export function fastRequest(command: FastCommand, entry: string | undefined, values: FastValues): FastRequest;
 export function printResult(command: FastCommand, result: any, values: FastValues, cwd: string): number;

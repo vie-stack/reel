@@ -2,7 +2,9 @@
 // frames with WebCodecs. Encoded chunks leave the page through `__reelEmit` (a Playwright
 // binding); no frame is ever screenshotted.
 import type { Composition, VideoContent } from "../core/composition.ts";
+import type { InputProps, PropsSchema } from "../core/props.ts";
 import { mountStage, type Stage } from "../draw/stage.ts";
+import { inputProps, readProps } from "../shared/props.ts";
 import { encodeAudio, mixAudio } from "./audio.ts";
 import { checkStage, type CheckOptions, type PageProblem } from "./check.ts";
 import { encodeVideo, type VideoEncodeOptions } from "./encode.ts";
@@ -79,7 +81,18 @@ export interface FramesOptions {
 }
 
 export interface ReelPage {
-  config: { width: number; height: number; fps: number; durationInFrames: number; audio: number; transparent: boolean };
+  config: {
+    width: number;
+    height: number;
+    fps: number;
+    durationInFrames: number;
+    audio: number;
+    transparent: boolean;
+    /** The composition's input props as written (its defaults) and their schema, when it has them. */
+    inputs?: { props?: InputProps; schema?: PropsSchema };
+    /** The values it was set up with: the defaults, with the page's `?props=` in their place. */
+    props?: InputProps;
+  };
   /** Milliseconds from navigation to the module's start, of setup, and of loading the images. */
   timings: { boot: number; setup: number; load: number };
   /** Draws `frame`, POSTs it as an image file of `type` to `upload` (a URL), and returns the warnings. */
@@ -138,12 +151,23 @@ export async function boot(composition: Composition<Stage>): Promise<void> {
   const canvas = document.createElement("canvas");
   document.body.style.margin = "0";
   document.body.append(canvas);
-  const stage = await mountStage(composition, canvas);
+  // `?props={...}`: one row of a batch (`reel render --data`, the studio's Batch), or `--props`.
+  const given = readProps(new URLSearchParams(location.search).get("props"));
+  const stage = await mountStage(composition, canvas, given ? { props: given } : undefined);
   const { width, height, fps, durationInFrames } = composition;
+  const inputs = composition.props || composition.schema ? { props: composition.props, schema: composition.schema as PropsSchema | undefined } : undefined;
   const emit = (chunks: WireChunk[]) => window.__reelEmit!(chunks);
 
   window.__reel = {
-    config: { width, height, fps, durationInFrames, audio: stage.audioTracks.length, transparent: stage.transparent },
+    config: {
+      width,
+      height,
+      fps,
+      durationInFrames,
+      audio: stage.audioTracks.length,
+      transparent: stage.transparent,
+      ...(inputs ? { inputs, props: inputProps(composition, given) } : {}),
+    },
     timings: { boot: Math.round(booted), ...stage.timings },
 
     still: (frame, type, quality, url) =>

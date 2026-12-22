@@ -22,6 +22,7 @@ export const ERROR_CODES = {
   "template-not-found": "Run `reel init --list` to see the templates.",
   "target-not-empty": "Pick an empty or new folder, or pass --force to write over files with the same names.",
   "render-failed": "Rendering failed in the page: read the message; REEL_DEBUG=1 prints the page's console.",
+  "data-invalid": "Give --data a CSV with a header row or a JSON array of objects, one row per video, for a composition with input props (props and schema).",
   internal: "A bug in reel: please report it with the command and the message.",
 };
 

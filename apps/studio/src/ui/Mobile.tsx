@@ -27,7 +27,7 @@ import { Files } from "./Files.tsx";
 import { Inputs } from "./Inputs.tsx";
 import { Inspector } from "./Inspector.tsx";
 import { Layers } from "./Layers.tsx";
-import { CLEAR, Label } from "./parts.tsx";
+import { CenteredLabel, CLEAR } from "./parts.tsx";
 import { PlaybackBar } from "./Playback.tsx";
 import { Presets } from "./Presets.tsx";
 import { Preview } from "./Preview.tsx";
@@ -203,9 +203,9 @@ function TabBar(props: { x?: number; y: number; width: number; height: number; b
                 style={{ color: CLEAR, alpha: 1, $hover: { color: c.muted }, $focus: visible() ? { color: c.focus } : {} }}
               >
                 <Icon icon={tab.icon} size={metrics.tabIcon} color={on() ? look.accent : c.mutedForeground} />
-                <Label width={each() - 4} color={on() ? c.foreground : c.mutedForeground}>
+                <CenteredLabel width={each()} color={on() ? c.foreground : c.mutedForeground}>
                   {t(tab.label)}
-                </Label>
+                </CenteredLabel>
               </Focusable>
             );
           }}

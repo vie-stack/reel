@@ -212,7 +212,10 @@ pnpm bench:reel                                                        # reel's 
   keeps room for its tabs and its header's tools (`headerTabsRoom` in `ui/parts.tsx`). `followDevice()`
   (`lib/device.ts`) keeps the stage the window's size above the on-screen keyboard
   (`visualViewport`) and reads the safe area's insets; the canvas draws at most 2 device pixels per
-  CSS pixel and the preview quality starts at 1/2 on touch and narrow screens. Swipe and inertia
+  CSS pixel and the preview quality starts at 1/2 on touch and narrow screens. A name under an icon (the tab bar, the Tools sheet) is a `CenteredLabel`
+  (`ui/parts.tsx`): a tv-ui `Text` has no alignment and draws from its box's left, so never give a
+  centered name its cell's width; each line is as wide as its letters and the column centers it, a
+  longer one cut at the cell (`maxLines` wraps it first). Swipe and inertia
   come from tv-ui's `dragScroll` and `touch` extensions, on where the device has a touch screen.
   `createPinch` and `longPress` (`ui/parts.tsx`) add two-finger zoom and pan and the layer menu.
   **Sharp when zoomed.** The preview asks the player for the part of the video it shows at the
@@ -233,12 +236,14 @@ pnpm bench:reel                                                        # reel's 
   A finished export on touch waits in the export dialog for **Share** (`navigator.share` with the
   file) or **Save to device** (`lib/download.ts`). Nothing in it is a native API, so a native web
   view shell can load the same build. Its browser test is `packages/reel/test/studio-mobile.test.ts`
-  (390x844, 360x780, 844x390 and 820x1180 with touch events: every control on the bars 44px or more
+  (390x844, 360x780, 430x932, 844x390 and 820x1180 with touch events: every control on the bars 44px or more
   and inside the window, no sideways scroll, the scrubber, the Tools sheet, panels in the timeline's
   place, the keyboard, a Select and the close button in a dialog, a dialog's body swiped with its
   footer in view); `window.__studioViews` and `window.__studioTimeline` tell it where the preview's
   view, the timeline's clips and keyframes are, and `window.__studioTargets()` lists every enabled
-  control with its label and box.
+  control with its label and box, and `window.__studioInk(label)` what a control draws (each icon's
+  box, each text's ink and the lines it drew), so the test checks every name of the tab bars and the
+  Tools sheet centered under its icon within a pixel and drawn whole, in English and Vietnamese.
   **Static studio.** `pnpm build:studio:static` (`apps/studio/scripts/static.ts`; `--base`, `--out`,
   paths, default the examples and the bench scenes) builds the app with `VITE_REEL_STATIC=1` and
   `REEL_STUDIO_BASE=/reel-studio/`, runs a `reel studio` and a headless Chrome once, and writes each

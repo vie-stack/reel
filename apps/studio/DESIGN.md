@@ -418,11 +418,16 @@ so a small button, tab and select are 20 + 2 × 12 = 44px tall) and their `IconB
   and **Tools** (`slidersHorizontal`) at the end. Tools opens a tv-ui `Sheet` docked at the bottom
   with its drag pill: the preview's quality (Full, 1/2, 1/4), zoom out, fit (its percent), zoom in and
   the safe area; the timeline's zoom out, fit, zoom in and snapping; split, marker, the first and the
-  last frame; and the sound. Each is an icon over its name, 64px tall, four to a row, a 1px `frame`
-  border, the active ones' icons in `look.accent`.
+  last frame; and the sound. Each is an icon over its name (up to two lines), 72px tall
+  (`metrics.toolButton`), four to a row, a 1px `frame` border, the active ones' icons in
+  `look.accent`.
 - **The tab bar** (phone at the bottom, sideways atop the side column): **Timeline**, **Layers**,
   **Inputs**, **Presets**, **Ask AI** and **Code**, each a 22px icon (`metrics.tabIcon`) over a `sm`
-  label, the active one's icon in `look.accent`. A tab shows its panel in the timeline's place, so the
+  label, the active one's icon in `look.accent`. A name under an icon is a `CenteredLabel`
+  (`ui/parts.tsx`): a tv-ui text has no alignment and draws from its box's left, so each line is a
+  text as wide as its letters, which the column centers, and only a line wider than its cell gets the
+  cell's width and an ellipsis; a tools button's name wraps onto a second line first. The test reads
+  every name's middle against its icon's (`__studioInk`). A tab shows its panel in the timeline's place, so the
   preview and the playback bar stay in view and in reach (nothing modal, nothing over the picture);
   Timeline shows the timeline again. Layers stays lit for the inspector, assets and files, which a
   row of `pill` `Tabs` over the panel picks.

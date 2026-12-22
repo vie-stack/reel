@@ -4,7 +4,8 @@
 // scrubber, the tools sheet, the on-screen keyboard, a finger dragging a layer, two fingers zooming
 // the preview, a long press for the layer menu, clips and keyframes dragged by touch onto the
 // playhead, the preview's quality and the canvas's pixel ratio; a Select and a close button in a
-// dialog, and a dialog that scrolls on a phone held sideways. It needs the built app
+// dialog, a dialog that scrolls on a phone held sideways; and each name of the tab bars and the tools
+// sheet centered under its icon and drawn whole, in English and Vietnamese, from 360 to 430 wide. It needs the built app
 // (`pnpm build:studio`) and a Chrome, and is skipped without one.
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,6 +53,28 @@ interface Point {
   x: number;
   y: number;
 }
+/** What a control draws inside it: an icon's box, or a text's ink and the lines it drew. */
+interface Ink extends Rect {
+  kind: "icon" | "text";
+  text?: string;
+  drawn?: string;
+}
+
+/** The tab bar's names, in each language. */
+const TAB_NAMES = {
+  en: ["Timeline", "Layers", "Inputs", "Presets", "Ask AI", "Code"],
+  vi: ["Thời gian", "Lớp", "Đầu vào", "Mẫu", "Hỏi AI", "Mã"],
+};
+/** The tablet's panel tabs, in each language. */
+const TABLET_TABS = {
+  en: ["Layers", "Inspector", "Assets", "Files", "Inputs", "Presets", "Ask AI", "Code"],
+  vi: ["Lớp", "Thuộc tính", "Tư liệu", "Tệp", "Đầu vào", "Mẫu", "Hỏi AI", "Mã"],
+};
+/** The Tools sheet's buttons with an icon over their name, in each language. */
+const TOOL_NAMES = {
+  en: ["Safe area", "Zoom out", "Fit", "Zoom in", "Snapping", "Split", "Marker", "Start", "End", "Sound on"],
+  vi: ["Vùng an toàn", "Thu nhỏ", "Vừa khung", "Phóng to", "Bắt dính", "Cắt đôi", "Dấu mốc", "Đầu", "Cuối", "Có tiếng"],
+};
 
 describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () => {
   let dir: string;
@@ -130,6 +153,43 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
     expect(outside).toEqual([]);
     expect(await page.evaluate<number>("document.documentElement.scrollWidth")).toBe(width);
   };
+  /**
+   * Each control's name is drawn whole (every line as it was given, no ellipsis, the lines making up
+   * the name) and centered: each line under the control's icon, their middles within a pixel, or in
+   * the control when it has none; and inside the control and the window.
+   */
+  const namesCentered = async (labels: string[], width: number) => {
+    for (const label of labels) {
+      // A tab's label goes on after its name (", tab, 1 of 4"): it is matched by its start.
+      const tab = label.endsWith(", tab");
+      const box = await settled(tab ? `${label},` : `=${label}`);
+      const ink = await page.evaluate<Ink[] | null>(`__studioInk(${JSON.stringify(tab ? `${label},` : label)}, ${!tab})`);
+      expect(ink, label).not.toBeNull();
+      const lines = ink!.filter((i) => i.kind === "text");
+      const icons = ink!.filter((i) => i.kind === "icon");
+      expect(lines.length, label).toBeGreaterThan(0);
+      expect(lines.map((l) => l.drawn).join(" "), label).toBe(label.replace(/, tab$/, ""));
+      const want = icons.length > 0 ? icons[0]!.x + icons[0]!.width / 2 : box.x + box.width / 2;
+      for (const line of lines) {
+        const mid = line.x + line.width / 2;
+        expect(Math.abs(mid - want), `${label}: "${line.drawn}" at ${mid}, ${icons.length ? "icon" : "control"} at ${want}`).toBeLessThanOrEqual(1);
+        expect(line.x, label).toBeGreaterThanOrEqual(Math.max(0, box.x));
+        expect(line.x + line.width, label).toBeLessThanOrEqual(Math.min(width, box.x + box.width));
+      }
+    }
+  };
+  const setLang = (lang: "en" | "vi") => page.evaluate(`__studioSettings.setLang(${JSON.stringify(lang)}).then(() => true)`);
+  /** The tab bar's names centered under their icons, in English, then in Vietnamese switched in place. */
+  const tabNamesCentered = async (width: number) => {
+    await namesCentered(TAB_NAMES.en, width);
+    await setLang("vi");
+    try {
+      await namesCentered(TAB_NAMES.vi, width);
+    } finally {
+      await setLang("en");
+    }
+  };
+
   /** The labels on a phone's bars: the top bar, the playback bar and the tab bar. */
   const PHONE_BARS = ["pop-up button", "Undo", "=Export", "=More", "Playhead", "=One frame back", "=Play", "=One frame on", "Loop", "=Tools", "=Timeline", "=Layers", "=Inputs", "=Presets", "=Ask AI", "=Code"];
 
@@ -138,6 +198,8 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
     await page.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: true });
     await page.call("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await page.navigate(studio.url);
+    await inPage("the settings", "globalThis.__studioSettings");
+    await setLang("en");
     await inPage("the scene", "globalThis.__studio?.index()?.all.length > 0", 30_000);
     await inPage("the splash gone", "!document.getElementById('splash')");
     await idle();
@@ -193,6 +255,23 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
 
     it("draws every control on its bars a finger's size, inside the window", async () => {
       await fingerSized(390, 844, PHONE_BARS);
+    });
+
+    it("centers each name under its icon in the tab bar and the Tools sheet, in both languages", async () => {
+      await tabNamesCentered(390);
+      for (const lang of ["en", "vi"] as const) {
+        await setLang(lang);
+        try {
+          await tap(lang === "en" ? "=Tools" : "=Công cụ");
+          await settled(`=${TOOL_NAMES[lang][0]}`);
+          await namesCentered(TOOL_NAMES[lang], 390);
+        } finally {
+          await tap(lang === "en" ? "=Close" : "=Đóng");
+          await inPage("the sheet closed", `!__studioPlace(${JSON.stringify(TOOL_NAMES[lang][0])}, true)`);
+          await setLang("en");
+        }
+      }
+      expect(errors).toEqual([]);
     });
 
     it("a tap on the scrubber moves the playhead there and a drag scrubs", async () => {
@@ -492,6 +571,19 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
       await inPage("the sheet closed", "!__studioPlace('Safe area', true)");
       expect(errors).toEqual([]);
     });
+
+    it("centers each name under its icon in the tab bar, in both languages", async () => {
+      await tabNamesCentered(360);
+    });
+  });
+
+  describe("a large phone (430x932)", () => {
+    beforeAll(() => device(430, 932), 60_000);
+
+    it("centers each name under its icon in the tab bar, in both languages", async () => {
+      expect(await page.evaluate<string>("__studioViews.form()")).toBe("phone");
+      await tabNamesCentered(430);
+    });
   });
 
   describe("a phone held sideways (844x390)", () => {
@@ -516,6 +608,7 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
       expect(await settled("Preview: click")).toEqual(preview);
       await tap("=Timeline");
       await inPage("the timeline again", "__studioPlace('Timeline: left') && !__studioPlace('Code of scene.ts')");
+      await tabNamesCentered(844);
     });
 
     it("keeps a dialog's footer on the screen and swipes its body", async () => {
@@ -562,6 +655,14 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
       expect(code.x).toBeGreaterThan(preview.x + preview.width);
       await tap("Layers, tab");
       await inPage("the layers again", "!__studioPlace('Code of scene.ts') && __studioPlace('box')");
+      // Each tab's name is centered in it and drawn whole, in both languages.
+      await namesCentered(TABLET_TABS.en.map((n) => `${n}, tab`), 820);
+      await setLang("vi");
+      try {
+        await namesCentered(TABLET_TABS.vi.map((n) => `${n}, tab`), 820);
+      } finally {
+        await setLang("en");
+      }
       await fingerSized(820, 1180, ["pop-up button", "Undo", "=More", "=Export", "No problems", "Playhead", "=One frame back", "=Play", "=One frame on", "Loop", "=Tools"]);
     });
 

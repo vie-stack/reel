@@ -230,8 +230,10 @@ export const metrics = {
   clock: 66,
   /** An icon over its name: the tab bars' tabs and the tools' buttons. */
   tabIcon: 22,
+  /** A tools sheet's button: its icon over a name of up to two lines. */
+  toolButton: TOUCH_TARGET + 28,
   /** The tools sheet's content (three headings, the quality tabs, four rows of buttons and the gaps) and its pill, title and padding. */
-  tools: 470,
+  tools: 502,
   sheetChrome: 110,
   /** An asset row (two lines). */
   assetRow: TOUCH ? 44 : 38,

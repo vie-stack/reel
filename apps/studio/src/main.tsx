@@ -149,9 +149,41 @@ async function boot(): Promise<void> {
     walk(renderer.root as Drawn);
     return out;
   };
+  // For the layout tests: what the control whose label is that text (or starts with it, without
+  // `exact`) draws inside it, each icon's box and
+  // each text's ink (its lines as wide as they draw, not its box), so a test sees a name centered
+  // under its icon and not cut.
+  type Ink = { kind: "icon" | "text"; x: number; y: number; width: number; height: number; text?: string; drawn?: string };
+  const inkOf = (label: string, exact = true): Ink[] | null => {
+    let found: Drawn | null = null;
+    const find = (node: Drawn) => {
+      if (found) return;
+      const meta = metaOf(node);
+      const own: unknown = meta?.props.label;
+      if (meta?.kind === "focusable" && typeof own === "string" && (exact ? own === label : own.startsWith(label))) found = node;
+      else for (const child of node.children) find(child as Drawn);
+    };
+    find(renderer.root as Drawn);
+    if (!found) return null;
+    const out: Ink[] = [];
+    const walk = (node: Drawn) => {
+      const meta = metaOf(node);
+      const b = app.bounds?.(node as never);
+      const layout = (node as { textLayout?: { lines: { text: string; width: number; x: number }[] } }).textLayout;
+      if (b && meta?.kind === "text" && layout) {
+        const lines = layout.lines;
+        const left = Math.min(...lines.map((l) => l.x));
+        const right = Math.max(...lines.map((l) => l.x + l.width));
+        out.push({ kind: "text", x: b.x + left, y: b.y, width: right - left, height: b.height, text: String(meta.props.children ?? ""), drawn: lines.map((l) => l.text).join("\n") });
+      } else if (b && meta?.kind === "image") out.push({ kind: "icon", ...b });
+      for (const child of node.children) walk(child as Drawn);
+    };
+    walk(found);
+    return out;
+  };
   // The settings a test switches as the top bar does (in place, with nothing made again), and both
   // themes' colors, so it can tell one left over from the other.
-  Object.assign(globalThis, { __studio: studio, __studioPlace: placeOf, __studioTargets: targetsOf, __studioSettings: { setLang, setTheme, palettes: { themes, looks } } });
+  Object.assign(globalThis, { __studio: studio, __studioPlace: placeOf, __studioTargets: targetsOf, __studioInk: inkOf, __studioSettings: { setLang, setTheme, palettes: { themes, looks } } });
 
   // Fade the splash out once the WebGL canvas has painted its first frame.
   requestAnimationFrame(() => dismissSplash());

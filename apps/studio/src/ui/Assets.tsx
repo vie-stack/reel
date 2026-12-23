@@ -3,7 +3,7 @@
 import { createSignal, For, Show, type Element } from "solid-js";
 import { Box, Focusable, HostList, type HostNode } from "@tv-ui/base";
 import { Icon, Image, useTheme, type IconData } from "@tv-ui/component";
-import { clapperboard, film, image, list, music, plus, tag, upload } from "@tv-ui/component/icons";
+import { captions, clapperboard, film, image, list, music, plus, tag, upload } from "@tv-ui/component/icons";
 import { scrollBar } from "@tv-ui/component/scroll-bar";
 import type { Asset } from "../api/types.ts";
 import { t } from "../i18n/index.ts";
@@ -32,7 +32,7 @@ export function pickFiles(done: (files: File[]) => void): void {
 }
 export const uploadFiles = (s: Studio, files: readonly File[]) => void (files.length && s.upload(files.map((f) => ({ name: f.name, data: f }))));
 
-export function Assets(props: { studio: Studio; width: number; height: number; header?: Element; ref?: (node: HostNode) => void }): Element {
+export function Assets(props: { studio: Studio; width: number; height: number; header?: Element; /** Opens the Captions dialog. */ onCaptions: () => void; ref?: (node: HostNode) => void }): Element {
   const theme = useTheme();
   const c = theme.colors;
   const { studio: s } = props;
@@ -56,6 +56,7 @@ export function Assets(props: { studio: Studio; width: number; height: number; h
   return (
     <Box width={props.width} height={props.height} color={c.surface}>
       <Header title="" width={props.width} lead={props.header}>
+        <IconButton icon={captions} label={t("captionsOpen")} onPress={() => props.onCaptions()} />
         <IconButton icon={upload} label={t(s.uploading() ? "busyUploading" : "upload")} busy={s.uploading()} onPress={() => pickFiles((files) => uploadFiles(s, files))} />
       </Header>
       <Show when={s.assets().length} fallback={<Note y={HEADER + 12} text={t("noAssets")} width={props.width} />}>

@@ -141,7 +141,11 @@ chart, a highlight, subtitles or a transition as reel code at the playhead, and 
 the standard prompt (`docs/guides/ai.md`) with the scene's code and a request, for an AI chat site
 of a configurable list, and imports the answer; its **From article** makes a prompt that asks an AI
 assistant to summarise an article's link as JSON and builds the answer into the Article preset
-(title, key points, a chart, the source's credit), with nothing fetched by the studio. Plain values and values from imported JSON files are
+(title, key points, a chart, the source's credit), with nothing fetched by the studio. **Captions
+from speech** (a prototype) recognizes a sound's or video's speech on the device with a Whisper
+model in the browser (WebGPU or WebAssembly; the model downloads once from the model hub and stays
+in the browser), lists the words with their times to edit, and inserts them as code: a big centered
+line or word by word. Plain values and values from imported JSON files are
 edited in place; computed ones are read-only and say why. A drag writes the source once, when it
 ends. Undo goes through edits and saved code alike. A file changed by another program is never
 overwritten without asking. English and Vietnamese, dark and light. The guide, with every key, is

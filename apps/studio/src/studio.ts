@@ -2049,6 +2049,43 @@ export function createStudio(o: StudioOptions) {
     openUrl(link.href);
   }
 
+  // ---- Code blocks made elsewhere (captions) ----
+
+  /**
+   * Inserts a block of code into the scene's `setup`, as a preset is (the captions' dialog makes it,
+   * so its code stays out of the studio's first load): `make` gets the video, the playhead and a
+   * layer name not taken that starts from `base`. Selects the block's layer. One undo step. False
+   * when nothing could be inserted (no scene, the read-only demo).
+   */
+  function insertBlock(base: string, what: string, make: (c: { width: number; height: number; fps: number; durationInFrames: number; frame: number; name: string }) => { code: string; imports: { from: string; names: string[] }[]; name: string; from: number; durationInFrames: number }): boolean {
+    const info = current();
+    const c = config.now();
+    const scene = index.now();
+    if (!info || !c || !scene) return false;
+    if (!local) {
+      say("demo", "info", translate("demoOnly", { what }));
+      return false;
+    }
+    const taken = scene.all.map((i) => i.node.meta.name).filter((n): n is string => !!n);
+    const made = make({ width: c.width, height: c.height, fps: c.fps, durationInFrames: c.durationInFrames, frame: frame.now(), name: uniqueName(base, taken) });
+    const count = scene.all.length;
+    edit(
+      translate("edit_preset", { name: made.name }),
+      null,
+      (_, latest) => {
+        const etag = entryEtag(latest, info.entry);
+        return [{ op: { op: "insertCode", file: info.entry, code: made.code, imports: made.imports }, etags: etag ? { etag } : {}, file: info.entry }];
+      },
+      () => {
+        const all = index.now()?.all ?? [];
+        const inserted = all.length > count ? all.findLast((i) => i.node.meta.name === made.name) : undefined;
+        if (inserted) select(inserted.key);
+        if (frame.now() < made.from || frame.now() >= made.from + made.durationInFrames) seek(made.from);
+      },
+    );
+    return true;
+  }
+
   // ---- From an article ----
 
   /** Copies the prompt that asks an AI assistant to read the article and answer in the Article format. */
@@ -2243,6 +2280,7 @@ export function createStudio(o: StudioOptions) {
     resetInputs,
     saveInputs,
     insertPreset,
+    insertBlock,
     aiSites: sites,
     promptFor,
     copyPrompt,

@@ -114,7 +114,9 @@ for (const e of entries) {
 // The studio app, when it is built. The local app (`pnpm build:studio`, what `reel studio` serves)
 // never carries the browser projects' compiler: no WASM, no rolldown, no muxer. The static app
 // (`pnpm build:studio:static`) loads them only when a browser project needs them, so its first
-// load stays as small as the local one; the lazy parts have budgets of their own.
+// load stays as small as the local one; the lazy parts have budgets of their own. Both carry the
+// captions' recognizer (the model library in a worker and ONNX Runtime's WebAssembly), loaded only
+// when Generate captions is pressed; the models themselves come from the model hub, never the build.
 const studio = fileURLToPath(new URL("../../../apps/studio/", import.meta.url));
 const gz = (file) => gzipSync(readFileSync(file)).length;
 const kb = (n) => `${Math.round(n / 1024)} KB`;
@@ -146,9 +148,18 @@ for (const [name, dir] of [
   const files = readdirSync(join(dir, "assets"));
   const first = firstLoad(dir);
   const firstSize = first.reduce((n, f) => n + gz(join(dir, f)), 0);
-  const heavy = first.filter((f) => /rolldown|wasi|compiler|mediabunny/.test(f) || /@rolldown\/browser|instantiateNapiModule/.test(readFileSync(join(dir, f), "utf8")));
+  const heavy = first.filter((f) => /rolldown|wasi|compiler|mediabunny|ort-wasm|recognizer/.test(f) || /@rolldown\/browser|instantiateNapiModule|onnxruntime|InferenceSession/.test(readFileSync(join(dir, f), "utf8")));
   check(firstSize <= STUDIO_FIRST && !heavy.length, `${name}: first load ${kb(firstSize)} gzip in ${first.length} files (budget ${kb(STUDIO_FIRST)})${heavy.length ? `; must not load ${heavy.join(", ")} first` : ""}`);
-  const wasm = files.filter((f) => f.endsWith(".wasm"));
+  // The captions' recognizer, in both apps: the worker (with the model library) and the runtime.
+  const CAPTIONS = [
+    ["captions worker", /^recognizer-.*\.js$/, 200_000],
+    ["captions runtime WASM", /^ort-wasm-simd-threaded\.asyncify-.*\.wasm$/, 7_200_000],
+  ];
+  for (const [what, re, budget] of CAPTIONS) {
+    const size = files.filter((f) => re.test(f)).reduce((n, f) => n + gz(join(dir, "assets", f)), 0);
+    check(size > 0 && size <= budget, `${name}: ${what} ${kb(size)} gzip, loaded with the first captions (budget ${kb(budget)})`);
+  }
+  const wasm = files.filter((f) => f.endsWith(".wasm") && !f.startsWith("ort-wasm"));
   if (name === "studio") {
     check(!wasm.length && !files.some((f) => /rolldown-binding|wasi/.test(f)), `${name}: no browser compiler (${wasm.length} .wasm files)`);
     continue;

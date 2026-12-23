@@ -166,6 +166,35 @@ The pane above the code has four tabs: **Inspector**, **Inputs**, **Presets** an
 
 The [online studio](#the-online-studio) does all of this too, writing into its browser project.
 
+## Captions from speech
+
+**Captions from speech** (the captions button in the Assets header, or the row at the end of the
+Ask AI panel) turns the speech of a sound or a video into captions, recognized on your device:
+
+- On **1. Speech** pick the file (one of the project's sounds or videos, or one from the device
+  with the upload button), the spoken language (**Detect**, English or Vietnamese) and the model
+  (Whisper tiny, base, small or large-v3-turbo; the list shows each one's first download, or that it
+  is already in this browser). The one marked *recommended* is chosen for this device and language.
+  A line under them says where it runs (the GPU with WebGPU, or the CPU) and what it downloads.
+- **Generate captions** downloads the model the first time (from the model hub, huggingface.co;
+  progress shows on the button), finds the stretches of speech with a voice detector (music and
+  silence between them are skipped), and reads them with the model, which gives every word its time.
+  **Stop** ends it. The sound never leaves the device; the models stay in the browser for the next
+  time (the browser is asked to keep them), and **Delete models** removes them. On a metered
+  connection (Save-Data or a cellular network) Generate waits until you allow the download.
+- **2. Words** lists the lines, grouped by length, sentences and pauses. Press a line to edit its
+  words: each word's text, start and end in seconds; the scissors start a new line at a word;
+  **Join with the next line** joins two. A word typed with a space becomes two words sharing its
+  time; an emptied word is removed.
+- Pick the style, **Big centered line** or **Word by word** (the word being said on a yellow box),
+  and where the file's time 0 falls (the video's start or the playhead), then **Insert captions**.
+  The captions are code like the rest of the scene: one sequence in `setup` with the lines as data
+  (each word `[text, from, to]` in frames) and the nodes that show them, ready to restyle. One undo
+  step takes them out.
+
+The models, their sizes, speed and accuracy on this machine and a phone-sized setup, and the
+licenses of what runs are in [Captions from speech](captions.md).
+
 ## Undo, and files that change elsewhere
 
 Undo and redo go through every step in order, from the panels and from saved code alike.

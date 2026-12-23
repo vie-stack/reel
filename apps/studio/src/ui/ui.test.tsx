@@ -794,7 +794,7 @@ const pictures = (host: { images: TestNode[] }) => host.images.filter((n) => typ
 test("assets show crisp image thumbnails from the player's folder, and an icon for a sound", async () => {
   const p = await opened();
   await settle(p);
-  const { root, host } = await show(() => <Assets studio={p.studio} width={260} height={300} header={<Box />} />);
+  const { root, host } = await show(() => <Assets studio={p.studio} width={260} height={300} header={<Box />} onCaptions={() => {}} />);
   flush();
   const thumbs = pictures(host);
   expect(thumbs.map((n) => n.get("src"))).toEqual(["http://127.0.0.1:1/a.png"]);

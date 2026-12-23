@@ -378,7 +378,9 @@ rests; a dragged handle redraws the curve as it moves and writes on release.
 ## Videos from data (the Batch)
 
 A dialog `metrics.batchDialog` (680) wide, loaded when it first opens (`ui/Batch.tsx`, its strings in
-`i18n/batch.ts`; `pnpm size` fails when any of it is in the first load). Three `pill` tabs:
+`i18n/batch.ts`; `pnpm size` fails when any of it is in the first load). Its body is as tall as its
+content, up to `metrics.batchBody` (560) and the screen's cap, and scrolls past it with its content
+narrowed by the bar's gutter, as the list dialogs (`useDialogFit`'s `body` and `view`). Three `pill` tabs:
 
 - **1. Data**: a muted note; a `MONO` multiline field to paste into, **Use pasted data** and **Open
   file** (secondary); an address field with **Load** (a `BusyButton`: **Loading…** with the spinner).

@@ -1,7 +1,7 @@
 // The dialogs: new project (from template or pasted/imported code), export with its progress, the
 // problems, the keyboard shortcuts, and the questions only the user can answer.
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, type Element } from "solid-js";
-import { Box, Focusable, HostList, useActiveNode, useFocus, useViewport, type Color, type HostLayout, type HostNode } from "@tv-ui/base";
+import { Box, Focusable, HostList, useActiveNode, useFocus, useMeasureText, useViewport, type Color, type HostLayout, type HostNode } from "@tv-ui/base";
 import { Button, ColorPicker, Dialog, Input, NumberInput, Popover, Progress, Select, Tabs, ThemeProvider, useTheme } from "@tv-ui/component";
 import { tabsIndicator } from "@tv-ui/component/tabs/indicator";
 import { dragToClose } from "@tv-ui/component/dialog/drag";
@@ -36,6 +36,8 @@ const WIDTH = metrics.dialog;
 const PAD = metrics.dialogPad;
 /** Duration of tv-ui's drag-to-close fall animation (`FALL` in `@tv-ui/base/dialog/drag`). */
 const DRAG_FALL_MS = 220;
+/** What a scrolling dialog body keeps at its right for its bar (tv-ui's `ScrollBody`: its list is 16 narrower than the body). */
+const SCROLL_GUTTER = 16;
 
 /**
  * A dialog's width on this screen, and its body's: the width asked for in a window that has room,
@@ -55,11 +57,19 @@ export function useDialogFit(width: number, pad: number = PAD): DialogFit {
   let shown: number | undefined;
   const room = () => Math.max(metrics.dialogBody, viewport().height - theme.spacing.xl - chrome());
   const give = (height: number | undefined) => (shown = height);
+  // The most a list's body shows: under 70% of the stage, so its header and its pill stay in view,
+  // and what the screen has room for, never under `metrics.dialogBody`.
+  const cap = (height: number) => Math.max(metrics.dialogBody, Math.min(height, Math.round(stage.height * 0.7), room()));
+  const scrolls = (height: number) => content() > cap(height);
   return {
     width: w,
     inner: w - 2 * pad,
-    // A body that scrolls keeps under 70% of the stage, so its header and its pill stay in view.
-    body: (height: number) => give(Math.max(metrics.dialogBody, Math.min(height, Math.round(stage.height * 0.7), room()))) as number,
+    // As tall as its content up to the cap, so a short list leaves no empty panel under it; it
+    // scrolls past the cap. The cap holds until the content is measured, so the first frame is
+    // never a sliver that then jumps.
+    body: (height: number) => give(content() > 0 ? Math.min(content(), cap(height)) : cap(height)) as number,
+    scrolls,
+    view: (height: number) => w - 2 * pad - (scrolls(height) ? SCROLL_GUTTER : 0),
     fits: () => give(content() > room() ? room() : undefined),
     layout: (l: HostLayout) => setChrome(Math.max(0, l.height - (shown ?? content()))),
     content: (l: HostLayout) => setContent(l.height),
@@ -79,13 +89,21 @@ export interface DialogFit {
   width: number;
   /** The body's width, inside the padding. */
   inner: number;
-  /** The height of a body that scrolls, `height` at most: no more than the screen has room for. */
+  /**
+   * The height of a list's body: its content's (measured by `content`), at most `height`, 70% of the
+   * stage and the room the screen has; it scrolls past that. Never a fixed height: a short list
+   * leaves no empty panel under it.
+   */
   body: (height: number) => number;
+  /** Whether the content is taller than `body(height)` shows, so the body scrolls. */
+  scrolls: (height: number) => boolean;
+  /** The content's width for `body(height)`: the body's, less the scroll bar's gutter while it scrolls, so the bar covers nothing. */
+  view: (height: number) => number;
   /** For a body that scrolls only when the panel would not fit the screen: its height then, else undefined. */
   fits: () => number | undefined;
   /** The panel's `onLayout`, for `body` and `fits`. */
   layout: (layout: HostLayout) => void;
-  /** The body content's `onLayout`, for `fits`. */
+  /** The body content's `onLayout`, for `body`, `scrolls`, `view` and `fits`. */
   content: (layout: HostLayout) => void;
 }
 
@@ -846,13 +864,16 @@ function Job(props: { studio: Studio; job: RenderJob; width: number }): Element 
   );
 }
 
+/** The height of the problems' body at most, before the screen's own cap. */
+const PROBLEMS_BODY = 420;
+
 export function ProblemsDialog(props: { studio: Studio; onClose: () => void }): Element {
   const theme = useTheme();
   const c = theme.colors;
   const { studio: s } = props;
   const fit = useDialogFit(620);
   const W = fit.width;
-  const inner = fit.inner;
+  const inner = () => fit.view(PROBLEMS_BODY);
   const all = createMemo(() => [...(s.error() ? [{ ...s.error()!, severity: "error" as const, suggestion: s.error()!.hint ?? "", frames: null }] : []), ...(s.report()?.problems ?? [])]);
   const presence = useDialogPresence(() => props.onClose());
   const go = (p: { frames: [number, number] | null; file?: string; line?: number; column?: number }) => {
@@ -876,15 +897,15 @@ export function ProblemsDialog(props: { studio: Studio; onClose: () => void }): 
       closeLabel={t("close")}
       width={W}
       padding={PAD}
-      bodyHeight={all().length > 5 ? fit.body(420) : fit.fits()}
+      bodyHeight={fit.body(PROBLEMS_BODY)}
       onLayout={fit.layout}
     >
-      <Box direction="column" gap={6} width={inner} onLayout={fit.content}>
+      <Box direction="column" gap={6} width={inner()} onLayout={fit.content}>
         <Show when={all().length} fallback={<Label color={c.mutedForeground}>{t("noProblems")}</Label>}>
           <For each={all()} keyed={false}>
             {(p) => (
               <Focusable
-                width={inner}
+                width={inner()}
                 direction="column"
                 gap={2}
                 padding={[8, 10]}
@@ -892,9 +913,9 @@ export function ProblemsDialog(props: { studio: Studio; onClose: () => void }): 
                 onPress={() => go(p())}
                 style={fieldStyle(theme, c.secondary)}
               >
-                <Label width={inner - 20} maxLines={4}>{p().message}</Label>
-                <Label width={inner - 20} maxLines={3} color={c.mutedForeground}>{p().suggestion}</Label>
-                <Label width={inner - 20} color={p().severity === "info" ? c.mutedForeground : c.warning}>
+                <Label width={inner() - 20} maxLines={4}>{p().message}</Label>
+                <Label width={inner() - 20} maxLines={3} color={c.mutedForeground}>{p().suggestion}</Label>
+                <Label width={inner() - 20} color={p().severity === "info" ? c.mutedForeground : c.warning}>
                   {[p().code, p().frames ? `${p().frames![0]}–${p().frames![1]}` : "", p().file ? `${p().file}${p().line ? `:${p().line}` : ""}` : ""].filter(Boolean).join("  ·  ")}
                 </Label>
               </Focusable>
@@ -906,33 +927,74 @@ export function ProblemsDialog(props: { studio: Studio; onClose: () => void }): 
   );
 }
 
-const SHORTCUTS: [string, MessageKey][] = [
-  ["Space", "key_play"],
-  ["← →", "key_step"],
-  ["Shift+← →", "key_second"],
-  ["Home End", "key_ends"],
-  ["L", "key_loop"],
-  ["Mod+Z  Shift+Mod+Z", "key_undo"],
-  ["Mod+S", "key_save"],
-  ["Mod+E", "key_export"],
-  ["Delete", "key_delete"],
-  ["+ - F", "key_zoom"],
-  ["Tab  Shift+Tab", "key_panes"],
-  ["← → ↑ ↓", "key_nudge"],
-  ["Alt+← →", "key_clip"],
-  ["Alt+Shift+← →", "key_trim"],
-  ["B", "key_split"],
-  ["M", "key_marker"],
-  ["K", "key_keyframe"],
-  ["G", "key_safeArea"],
-  ["Esc", "key_escape"],
+/**
+ * Each shortcut's keys: the combinations that do it (`Mod+Z`, `Shift+Mod+Z`), each drawn as its key
+ * caps side by side; `Mod+` and `Shift+` read as this platform names them (`keys`).
+ */
+const SHORTCUTS: [string[], MessageKey][] = [
+  [["Space"], "key_play"],
+  [["←", "→"], "key_step"],
+  [["Shift+← →"], "key_second"],
+  [["Home", "End"], "key_ends"],
+  [["L"], "key_loop"],
+  [["Mod+Z", "Shift+Mod+Z"], "key_undo"],
+  [["Mod+S"], "key_save"],
+  [["Mod+E"], "key_export"],
+  [["Delete"], "key_delete"],
+  [["+", "−", "F"], "key_zoom"],
+  [["Tab", "Shift+Tab"], "key_panes"],
+  [["← → ↑ ↓"], "key_nudge"],
+  [["Alt+← →"], "key_clip"],
+  [["Alt+Shift+← →"], "key_trim"],
+  [["B"], "key_split"],
+  [["M"], "key_marker"],
+  [["K"], "key_keyframe"],
+  [["G"], "key_safeArea"],
+  [["Esc"], "key_escape"],
 ];
+
+/**
+ * A combination's caps: `Shift+Mod+Z` is ⇧ ⌘ Z on a Mac and Shift Ctrl Z elsewhere, and keys after
+ * the last `+` with spaces between are each a cap of their own (`Alt+← →` is Alt ← →).
+ */
+export function keyCaps(combo: string): string[] {
+  const named = keys(combo);
+  // A Mac's modifiers are single glyphs with no `+` after them: each is a cap.
+  const parts = combo === "+" ? ["+"] : named.split("+").filter(Boolean);
+  const caps: string[] = [];
+  for (const [i, part] of parts.entries()) {
+    const last = i === parts.length - 1;
+    for (const word of last ? part.split(" ") : [part]) {
+      let rest = word;
+      while (rest.length > 1 && "⌘⇧⌥".includes(rest[0]!)) {
+        caps.push(rest[0]!);
+        rest = rest.slice(1);
+      }
+      if (rest) caps.push(rest);
+    }
+  }
+  return caps;
+}
+
+/** The height of the shortcuts' body at most, before the screen's own cap. */
+const SHORTCUTS_BODY = 560;
+
 export function ShortcutsDialog(props: { onClose: () => void }): Element {
-  const c = useTheme().colors;
+  const theme = useTheme();
+  const c = theme.colors;
+  const measureText = useMeasureText();
   const fit = useDialogFit(WIDTH);
   const W = fit.width;
-  const INNER = fit.inner;
+  const view = () => fit.view(SHORTCUTS_BODY);
   const presence = useDialogPresence(() => props.onClose());
+  const type = () => theme.typography.sm;
+  const inCap = () => theme.spacing.xs;
+  const between = () => theme.spacing.md;
+  const capWidth = (cap: string) => Math.max(type().lineHeight, Math.ceil(measureText(cap, { fontFamily: MONO, fontSize: type().fontSize })) + 2 * inCap()) + 2 * LINE;
+  const rowWidth = (combos: string[]) =>
+    combos.reduce((sum, combo, i) => sum + (i ? between() : 0) + keyCaps(combo).reduce((w, cap, j) => w + (j ? inCap() : 0) + capWidth(cap), 0), 0);
+  // The key column is as wide as its widest row of caps, and leaves the description at least half.
+  const column = createMemo(() => Math.min(Math.round(fit.inner / 2), Math.max(...SHORTCUTS.map(([combos]) => rowWidth(combos))) + between()));
   return (
     <Dialog
       open={presence.open()}
@@ -943,16 +1005,38 @@ export function ShortcutsDialog(props: { onClose: () => void }): Element {
       drag={dragToClose({ pointer: true, label: t("close") })}
       closeLabel={t("close")}
       width={W}
-      bodyHeight={fit.body(560)}
+      bodyHeight={fit.body(SHORTCUTS_BODY)}
       onLayout={fit.layout}
       padding={PAD}
     >
-      <Box direction="column" gap={6} width={INNER}>
+      <Box direction="column" gap={6} width={view()} onLayout={fit.content}>
         <For each={SHORTCUTS}>
-          {([key, what]) => (
-            <Box direction="row" width={INNER}>
-              <Label width={Math.min(140, INNER / 3)} mono>{keys(key)}</Label>
-              <Label width={INNER - Math.min(140, INNER / 3)} color={c.foreground} maxLines={2}>{t(what)}</Label>
+          {([combos, what]) => (
+            <Box direction="row" width={view()}>
+              <Box direction="row" gap={between()} width={column()}>
+                <For each={combos}>
+                  {(combo) => (
+                    <Box direction="row" gap={inCap()}>
+                      <For each={keyCaps(combo)}>
+                        {(cap) => (
+                          <Box
+                            direction="row"
+                            justify="center"
+                            align="center"
+                            width={capWidth(cap)}
+                            height={type().lineHeight + 2 * LINE}
+                            border={{ width: LINE, color: c.border }}
+                            color={c.secondary}
+                          >
+                            <Label mono>{cap}</Label>
+                          </Box>
+                        )}
+                      </For>
+                    </Box>
+                  )}
+                </For>
+              </Box>
+              <Label width={view() - column()} color={c.foreground} maxLines={2}>{t(what)}</Label>
             </Box>
           )}
         </For>

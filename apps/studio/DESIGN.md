@@ -138,6 +138,13 @@ Sizes come from tv-ui's desktop scale: `sm` 12/16 (rows, labels), `md` 14/20 (bo
   extension, added in `main.tsx`), and its × keeps its own press. A dialog whose height changes while
   open (New project's tabs, Export's tabs and progress, Problems' list) takes `resize={dialogResize()}`
   (`@tv-ui/component/dialog/resize`): it eases to the new height on the theme's `motion`, never a jump.
+  A dialog is as tall as its content: a list's body (`useDialogFit`'s `body(max)`: Keyboard shortcuts,
+  Problems, Gallery, Share to gallery, Projects) is its content's measured height, scrolls only past
+  `max`, 70% of the stage or the room the screen has, and while it scrolls its content is
+  `view(max)` wide, 16px less, so the scroll bar covers nothing. Never a fixed body height: it leaves
+  an empty panel under a short list. Keys in Keyboard shortcuts are key caps (`keyCaps`): each key a
+  1px `border` box on `secondary` in `MONO`, the keys of one combination `spacing.xs` apart and the
+  combinations `spacing.md` apart, ⌘ and ⇧ on a Mac, Ctrl and Shift elsewhere.
 
 ## Interaction
 
@@ -476,8 +483,8 @@ whatever the width:
   ends, keyframes and markers catch a finger at 14 to 22px.
 - **Dialogs:** a dialog's body scrolls when the panel would not fit the screen (a phone held
   sideways, the keyboard up; `useDialogFit`'s `fits`, from the panel's and the body's layouts), so
-  its footer stays in view; a body that always scrolls keeps under 70% of the height and the room
-  the screen has, and never under `metrics.dialogBody` (120). Docked, a dialog's height follows its
+  its footer stays in view; a list's body (`body`) is as tall as its content up to 70% of the height
+  and the room the screen has (never capped under `metrics.dialogBody`, 120), docked as a sheet too. Docked, a dialog's height follows its
   content at once: the eased height (`dialogResize`) is for a mouse, since it caps the panel at the
   screen and hides the height the fit measures. Fields go three to a row while each is at least
   `metrics.fieldMin` (150) wide, `metrics.formGap` (12) apart; else two, and the third below.

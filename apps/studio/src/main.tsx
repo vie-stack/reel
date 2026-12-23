@@ -154,14 +154,15 @@ async function boot(): Promise<void> {
   // each text's ink (its lines as wide as they draw, not its box), so a test sees a name centered
   // under its icon and not cut.
   type Ink = { kind: "icon" | "text"; x: number; y: number; width: number; height: number; text?: string; drawn?: string };
-  const inkOf = (label: string, exact = true): Ink[] | null => {
+  const inkOf = (label: string, exact = true, front = false): Ink[] | null => {
     let found: Drawn | null = null;
     const find = (node: Drawn) => {
-      if (found) return;
+      if (found && !front) return;
       const meta = metaOf(node);
       const own: unknown = meta?.props.label;
-      if (meta?.kind === "focusable" && typeof own === "string" && (exact ? own === label : own.startsWith(label))) found = node;
-      else for (const child of node.children) find(child as Drawn);
+      const match = meta?.kind === "focusable" && typeof own === "string" && (exact ? own === label : own.startsWith(label));
+      if (match) found = node;
+      if (!match || front) for (const child of node.children) find(child as Drawn);
     };
     find(renderer.root as Drawn);
     if (!found) return null;

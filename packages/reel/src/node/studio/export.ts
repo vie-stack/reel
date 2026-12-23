@@ -12,7 +12,7 @@ import { bits } from "../client.js";
 import { ReelError, errorJson } from "../errors.js";
 import { parseQuality, parseScale, type Quality, type RenderFormat } from "../formats.ts";
 import { renderSheet, renderStill, renderVideo, type RenderResult, type SheetResult, type StillResult } from "../render.ts";
-import { launch, type Session, type Timings } from "../session.ts";
+import { launch, type Project, type Session, type Timings } from "../session.ts";
 import { resolveWorkspacePath } from "./patch.ts";
 
 /** `video` an MP4, `webm` a VP9 WebM (with alpha), `gif` an animated GIF, `sequence` a folder of PNG frames, `still` one frame, `sheet` a contact sheet. */
@@ -52,6 +52,10 @@ export interface RenderJobRequest {
   columns?: number;
   tileWidth?: number;
   guides?: number;
+  /** Input props the composition is set up with (a batch's row). */
+  props?: Record<string, unknown>;
+  /** A batch's render: told apart in the events (the file is written as any export's). */
+  keep?: boolean;
 }
 
 export interface RenderJobSnapshot {
@@ -66,6 +70,7 @@ export interface RenderJobSnapshot {
   percent: number;
   result?: RenderResult | StillResult | SheetResult;
   error?: ReturnType<typeof errorJson>;
+  keep?: boolean;
 }
 
 export interface RenderTarget {
@@ -143,6 +148,7 @@ export function validateRequest(kind: RenderJobKind, req: RenderJobRequest): { q
   }
   if (req.alpha !== undefined && typeof req.alpha !== "boolean") throw new ReelError("usage", `alpha is true or false (got ${String(req.alpha)})`);
   if (kind === "webm" && req.acceleration === "hardware") throw new ReelError("usage", "WebM is encoded in software (VP9): drop the hardware encoder");
+  if (req.props !== undefined && (!req.props || typeof req.props !== "object" || Array.isArray(req.props))) throw new ReelError("usage", "props is an object of input props");
   return { quality, scale, fps };
 }
 
@@ -216,6 +222,7 @@ export class ExportManager {
       encodedFrames: 0,
       totalFrames: 0,
       percent: 0,
+      ...(req.keep ? { keep: true } : {}),
     };
 
     const job: InternalJob = { snapshot, controller, done: Promise.resolve(), session: null };
@@ -306,6 +313,7 @@ export class ExportManager {
       encodedFrames: s.encodedFrames,
       totalFrames: s.totalFrames,
       percent: s.percent,
+      ...(s.keep ? { keep: true } : {}),
     });
   }
 
@@ -330,11 +338,15 @@ export class ExportManager {
     const ext = extname(resolved.output);
     const tempOutput = join(dirname(resolved.output), `.reel-tmp-${snapshot.jobId}${ext}`);
     let healthy = false;
+    let opened: Project | null = null;
     try {
       if (controller.signal.aborted) throw abortError();
       const session = this.acquireSession();
       job.session = session;
-      const project = await session.open(target.entry, target.publicDir);
+      const props = req.props && Object.keys(req.props).length ? req.props : null;
+      const project = await session.open(target.entry, target.publicDir, props);
+      // Opened with a row's props: not kept for the next export, which likely has others.
+      if (props) opened = project;
       await project.refresh();
       if (controller.signal.aborted) throw abortError();
 
@@ -424,6 +436,7 @@ export class ExportManager {
         ...("frames" in result ? { frames: result.frames } : {}),
         warnings: result.warnings,
         timings: result.timings,
+        ...(snapshot.keep ? { keep: true } : {}),
       });
     } catch (err) {
       rmSync(tempOutput, { recursive: true, force: true });
@@ -436,6 +449,7 @@ export class ExportManager {
           jobId: snapshot.jobId,
           kind: snapshot.kind,
           status: "cancelled",
+          ...(snapshot.keep ? { keep: true } : {}),
         });
       } else {
         const ej = errorJson(err);
@@ -449,11 +463,13 @@ export class ExportManager {
           kind: snapshot.kind,
           status: "error",
           error: ej,
+          ...(snapshot.keep ? { keep: true } : {}),
         });
       }
     } finally {
       const s = job.session;
       job.session = null;
+      if (s && opened) await s.drop(opened).catch(() => {});
       if (s) this.releaseSession(s, healthy && !controller.signal.aborted);
     }
   }

@@ -375,6 +375,40 @@ the code writes as an expression, with the reason under them), then **Easing**:
 One easing applies to every segment of a call, and the panel says so. A change is written once it
 rests; a dragged handle redraws the curve as it moves and writes on release.
 
+## Videos from data (the Batch)
+
+A dialog `metrics.batchDialog` (680) wide, loaded when it first opens (`ui/Batch.tsx`, its strings in
+`i18n/batch.ts`; `pnpm size` fails when any of it is in the first load). Its body is as tall as its
+content, up to `metrics.batchBody` (560) and the screen's cap, and scrolls past it with its content
+narrowed by the bar's gutter, as the list dialogs (`useDialogFit`'s `body` and `view`). Three `pill` tabs:
+
+- **1. Data**: a muted note; a `MONO` multiline field to paste into, **Use pasted data** and **Open
+  file** (secondary); an address field with **Load** (a `BusyButton`: **Loading…** with the spinner).
+  Then a `muted` line (rows, columns, where from) or a `destructive` one (why the data does not read),
+  and the first `metrics.batchTableRows` rows as a table: a 1px `frame` border, the header row on
+  `muted`, rows split by `hairline`s, as many columns as fit at `metrics.batchColumn`, each cell one
+  line with an ellipsis; a `muted` line says how many more columns and rows there are.
+- **2. Fields**: one half-width `Select` per field in rows of two (one a row on a phone), labelled
+  `Name · type · required`, its items the columns and **Default**. Under a hairline, the summary
+  (`foreground` when every row is ready, `warning` when some are not) and up to 12 problems, one
+  line each, `destructive` for an error and `warning` for a value kept at a limit; **Checking
+  images…** (`Working`) while images load.
+- **3. Render**: the file names (`MONO`, its error naming an unknown `{placeholder}`), a muted line
+  listing the placeholders, **Format** and **Save to** as half-width `Select`s, the overall
+  `Progress` with its label, then the rows `metrics.batchPageRows` at a time in a 1px `frame` box:
+  the number (`MONO`, `muted`), the file name (`MONO`) with its first error under it in
+  `destructive`, the status (`muted` waiting, `foreground` done with its time, `destructive` failed),
+  and an `eye` `IconButton` that previews the row. Pages turn with `chevronLeft`/`chevronRight`
+  `IconButton`s. A finished zip shows **Download zip** (and **Share** on touch). A last `muted` line
+  gives the same command for a terminal.
+
+Footer: **Close**, then **Next** on the first two tabs; on the third **Stop** (secondary, while it
+runs), **Retry failed** (secondary, when rows failed or stopped), and **Render all** (**Resume** when
+rows are left from before), a `BusyButton` reading **Rendering 2 of 4…** with the spinner, never
+disabled while it runs. Previewing a row swaps the dialog for a bar with no scrim at the bottom of the
+screen (docked on touch): **Row 2 of 4**, the file name, previous and next rows, play, the row's
+status, **Close** and **Back to the batch**.
+
 ## The side tabs
 
 The pane above the code has a `pill` `Tabs` row in its `Header`: **Inspector**, **Inputs**,
@@ -389,6 +423,9 @@ uses the inspector's fields, gaps and type.
   of a `Slider` and a 72 wide `MONO` number when the schema has `min` and `max`, color, switch,
   choice, an image from the assets). A reset `IconButton` (`refreshCw`) in the header; under a
   hairline, **Save as defaults** (`primary`) and how many values differ from the code, in `muted`.
+  Under the panel's note, an entry row (`EntryButton` in `ui/parts.tsx`, as Ask AI's **From
+  article**: a `table` icon in a 1px `frame` square, the name, a note in `muted`, a `chevronRight`)
+  opens **Videos from data**.
 - **Presets**: two groups, **Blocks** and **Transitions**, each row a `Focusable` the width of the
   panel: a 96x54 thumbnail with a 1px `frame` border, the name, a one-line note in `muted`, and a
   `plus` icon at the end. Hover tints the row; disabled rows are at the disabled alpha. The

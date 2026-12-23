@@ -22,7 +22,8 @@ async function fast() {
     return null;
   }
   const { values, positionals } = parsed;
-  if (values["no-daemon"] || values.watch || positionals.length !== 1) return null;
+  // A batch (--data) runs in the CLI, with a browser of its own.
+  if (values["no-daemon"] || values.watch || values.data !== undefined || values.out !== undefined || values.name !== undefined || positionals.length !== 1) return null;
   const t0 = performance.now();
   const chrome = values.chrome ?? process.env.REEL_CHROME;
   const socket = socketPath(process.cwd(), chrome);
@@ -50,7 +51,7 @@ try {
 }
 if (code === null) {
   // The commands that open a browser here at once: the daemon, and --no-daemon.
-  const browserHere = argv[0] === "daemon" || (argv[0] in fastOptions && argv.includes("--no-daemon"));
+  const browserHere = argv[0] === "daemon" || (argv[0] in fastOptions && (argv.includes("--no-daemon") || argv.includes("--data")));
   if (browserHere) {
     const at = argv.indexOf("--chrome");
     startEarly(at >= 0 ? argv[at + 1] : undefined);

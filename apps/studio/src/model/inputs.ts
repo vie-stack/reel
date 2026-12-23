@@ -33,6 +33,9 @@ export function specOf(name: string, field: PropField): FieldSpec {
       return { prop: name, label, type: "choice", options: field.options };
     case "image":
       return { prop: name, label, type: "asset" };
+    // A day is typed as text (2026-12-22): a value that is not a day is not taken.
+    case "date":
+      return { prop: name, label, type: "text" };
     default:
       return { prop: name, label, type: field.type };
   }

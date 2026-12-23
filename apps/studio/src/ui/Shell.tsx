@@ -42,6 +42,10 @@ const GalleryDialog = lazyComponent(async () => ({ default: (await loadGallery()
 const ShareDialog = lazyComponent(async () => ({ default: (await loadGallery()).ShareDialog }));
 const ArticleDialog = lazyComponent(async () => ({ default: (await import("./Article.tsx")).ArticleDialog }));
 const CaptionsDialog = lazyComponent(async () => ({ default: (await import("./Captions.tsx")).CaptionsDialog }));
+// The Batch (videos from data): loaded on first use, never in the first load (pnpm size checks it).
+const loadBatch = () => import("./Batch.tsx");
+const BatchDialog = lazyComponent(async () => ({ default: (await loadBatch()).BatchDialog }));
+const BatchBar = lazyComponent(async () => ({ default: (await loadBatch()).BatchBar }));
 const ProjectsDialog = lazyComponent(async () => ({ default: (await import("./Projects.tsx")).ProjectsDialog }));
 const QuestionDialog = lazyComponent(async () => ({ default: (await loadDialogs()).QuestionDialog }));
 
@@ -384,7 +388,7 @@ export function Shell(props: { studio: Studio; screen: Screen; device: Device })
                     <Inspector studio={s} width={right()} height={inspector()} header={<HeaderSpace />} ref={(n: HostNode) => at("inspector", n)} />
                   </Show>
                   <Show when={sideTab() === "inputs"}>
-                    <Inputs studio={s} width={right()} height={inspector()} header={<HeaderSpace />} ref={(n: HostNode) => at("inspector", n)} />
+                    <Inputs studio={s} width={right()} height={inspector()} header={<HeaderSpace />} onBatch={() => setDialog("batch")} ref={(n: HostNode) => at("inspector", n)} />
                   </Show>
                   <Show when={sideTab() === "presets"}>
                     <Presets studio={s} width={right()} height={inspector()} header={<HeaderSpace />} ref={(n: HostNode) => at("inspector", n)} />
@@ -405,6 +409,12 @@ export function Shell(props: { studio: Studio; screen: Screen; device: Device })
       </Show>
       <Show when={dialog() === "new-project" || dialog() === "import-code" || dialog() === "import-github" ? dialog() : null} keyed>
         {(d) => <NewProjectDialog studio={s} mode={d === "import-code" ? "code" : d === "import-github" ? "github" : "template"} onClose={() => setDialog(null)} />}
+      </Show>
+      <Show when={dialog() === "batch"}>
+        <BatchDialog studio={s} onClose={() => setDialog((d) => (d === "batch" ? null : d))} onPreview={() => setDialog("batch-preview")} />
+      </Show>
+      <Show when={dialog() === "batch-preview"}>
+        <BatchBar studio={s} onBack={() => setDialog("batch")} onClose={() => setDialog((d) => (d === "batch-preview" ? null : d))} />
       </Show>
       <Show when={dialog() === "article"}>
         <ArticleDialog studio={s} onClose={() => setDialog(null)} />

@@ -1490,6 +1490,49 @@ export function createStudio(o: StudioOptions) {
       return null;
     }
   }
+  /** Renders run for a caller (the Batch), by job: told each progress and the end, never as a notice. */
+  const ownJobs = new Map<string, { progress(job: Partial<RenderJob>): void; done(job: Partial<RenderJob>): void }>();
+  /** Ends that came before their job was known (a server's event can beat its answer). */
+  const earlyEnds = new Map<string, Partial<RenderJob>>();
+  /**
+   * Renders one file with `request` (input props included) and resolves with where it went and, in
+   * the browser, the file itself (`keep`: not downloaded). `signal` stops it. Used by the Batch.
+   */
+  async function renderFile(request: RenderRequest, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<{ output: string; blob: Blob | null }> {
+    const id = currentId.now();
+    if (!id) throw new Error(translate("batchNoComposition"));
+    if (!local) throw new Error(translate("demoOnly", { what: translate("demoExport") }));
+    const job = await api.render(id, { ...request, keep: true });
+    const ended = new Promise<Partial<RenderJob>>((resolve) => {
+      ownJobs.set(job.jobId, { progress: (j) => onProgress((j.percent ?? 0) / 100), done: resolve });
+      const early = earlyEnds.get(job.jobId);
+      if (early) resolve(early);
+    });
+    const stop = () => void api.cancelRender(id, job.jobId).catch(() => {});
+    signal.addEventListener("abort", stop);
+    try {
+      const end = await ended;
+      if (end.status === "cancelled" || signal.aborted) throw Object.assign(new Error(translate("jobCancelled")), { name: "AbortError" });
+      if (end.status !== "done") throw new Error(end.error?.message ?? translate("jobFailed"));
+      return { output: end.output ?? job.output, blob: (await api.takeOutput?.(job.jobId)) ?? null };
+    } finally {
+      signal.removeEventListener("abort", stop);
+      ownJobs.delete(job.jobId);
+      earlyEnds.delete(job.jobId);
+    }
+  }
+  /** A render-progress or render-done event of a job `renderFile` runs (`keep`): true when it was one. */
+  function ownJobEvent(e: Partial<RenderJob> & { jobId: string; type: string }): boolean {
+    if (!e.keep) return false;
+    const own = ownJobs.get(e.jobId);
+    if (e.type !== "render-done") own?.progress(e);
+    else if (own) own.done(e);
+    else {
+      earlyEnds.set(e.jobId, e);
+      if (earlyEnds.size > 20) earlyEnds.delete(earlyEnds.keys().next().value!);
+    }
+    return true;
+  }
   const cancelExport = (job: RenderJob) => void api.cancelRender(job.id, job.jobId).catch((e: unknown) => say("exportFailed", "error", messageOf(e)));
 
   // ---- The server's events ----
@@ -1536,9 +1579,11 @@ export function createStudio(o: StudioOptions) {
         if (mine) void readAssets();
         return;
       case "render-progress":
+        if (ownJobEvent(e)) return;
         mergeJob(e);
         return;
       case "render-done":
+        if (ownJobEvent(e)) return;
         mergeJob(e);
         if (e.status === "done") say("exportDone", "success", e.output);
         else if (e.status === "cancelled") say("exportCancelled");
@@ -1956,6 +2001,11 @@ export function createStudio(o: StudioOptions) {
     inputs.set({ ...inputs.now(), [name]: value });
     reloadInputs();
   }
+  /** Tries a whole set of input props at once (a batch's row), in place of those tried so far. */
+  function setInputs(values: Readonly<Record<string, InputValue>>): void {
+    inputs.set({ ...values });
+    reloadInputs(0);
+  }
   /** Goes back to the defaults written in the code. */
   function resetInputs(): void {
     if (!Object.keys(inputs.now()).length) return;
@@ -2277,6 +2327,7 @@ export function createStudio(o: StudioOptions) {
     keyframe,
     inputs: inputs as Cell<Readonly<Record<string, InputValue>>>,
     setInput,
+    setInputs,
     resetInputs,
     saveInputs,
     insertPreset,
@@ -2347,6 +2398,7 @@ export function createStudio(o: StudioOptions) {
     upload,
     startExport,
     cancelExport,
+    renderFile,
     say,
     /** Resolves once every edit so far is written and shown (tests wait on it). */
     idle: async () => {

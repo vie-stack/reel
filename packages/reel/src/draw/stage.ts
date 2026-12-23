@@ -2,7 +2,6 @@ import { createRenderer, type Decoded, type ImageDecoder, type Node, type NodePr
 import { isTransparent } from "../shared/color.ts";
 import type { Composition, CompositionConfig, Draw } from "../core/composition.ts";
 import type { AudioTrack } from "../core/audio.ts";
-import type { InputProps } from "../core/props.ts";
 import { inputProps } from "../shared/props.ts";
 import { sequence as makeSequence, type Sequence, type SequenceTiming } from "../core/sequence.ts";
 import { subpixel } from "@js-stack/renderer/subpixel";
@@ -276,7 +275,7 @@ const LOAD_ALL: Record<string, unknown> = { loadAll: true };
 export async function mountStage(
   composition: Composition<Stage>,
   canvas: HTMLCanvasElement | OffscreenCanvas,
-  options?: { studio?: boolean; ratio?: number; props?: InputProps },
+  options?: { studio?: boolean; ratio?: number; props?: Record<string, unknown> | null },
 ): Promise<MountedStage> {
   const studio = options?.studio === true;
   const { width, height, background } = composition;

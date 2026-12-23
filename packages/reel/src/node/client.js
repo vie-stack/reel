@@ -94,6 +94,14 @@ const common = {
   idle: { type: "string", default: "600" },
   json: { type: "boolean" },
   watch: { type: "boolean" },
+  props: { type: "string" },
+};
+
+/** Options of a batch (`--data`): render and check. */
+const batch = {
+  data: { type: "string" },
+  out: { type: "string" },
+  name: { type: "string" },
 };
 
 /** The options of `reel still`, `reel sheet`, `reel check` and `reel render`, for `parseArgs`. */
@@ -116,6 +124,7 @@ export const fastOptions = {
     "title-safe": { type: "string" },
     "min-font-size": { type: "string" },
     "min-contrast": { type: "string" },
+    ...batch,
     strict: { type: "boolean" },
     sheet: { type: "boolean" },
     output: { type: "string", short: "o" },
@@ -127,6 +136,7 @@ export const fastOptions = {
   },
   render: {
     ...common,
+    ...batch,
     output: { type: "string", short: "o" },
     frames: { type: "string" },
     hw: { type: "boolean" },
@@ -161,6 +171,19 @@ export function bits(v, flag) {
 export function publicDirOf(entryAbs, flag) {
   if (flag) return resolve(flag);
   return [join(dirname(entryAbs), "public"), resolve("public")].find((d) => existsSync(d)) ?? null;
+}
+
+/** The input props of `--props`: a JSON object. */
+export function propsOf(value) {
+  if (value === undefined) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(value);
+  } catch (e) {
+    throw new ReelError("usage", `--props is a JSON object, like '{"name":"An"}' (${e.message})`);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new ReelError("usage", `--props is a JSON object, like '{"name":"An"}'`);
+  return parsed;
 }
 
 function entryOf(entry) {
@@ -204,7 +227,8 @@ function sheetLayout(sheet, values) {
 /** The daemon request of `reel still|sheet|check <entry>` with these parsed options. */
 export function fastRequest(command, entry, values) {
   const { entryAbs, name } = entryOf(entry);
-  const base = { entry: entryAbs, publicDir: publicDirOf(entryAbs, values.public) };
+  const props = propsOf(values.props);
+  const base = { entry: entryAbs, publicDir: publicDirOf(entryAbs, values.public), ...(props ? { props } : {}) };
   if (command === "render") return renderRequest(base, name, values);
   if (command === "still") {
     const frame = int(values.frame ?? "0", "frame");

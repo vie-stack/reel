@@ -22,9 +22,11 @@ import { ReelError, printError, rel } from "./errors.js";
 const usage = `reel: video as code, drawn on the GPU, encoded with WebCodecs.
 
   reel render <entry.ts> [-o out.mp4|.webm|.gif|frames/] [--quality high] [--hw | --sw] [--bitrate 8M] [--concurrency auto] [--deterministic] [--content detail] [--frames 0:90]
+  reel render <entry.ts> --data rows.csv|rows.json [--out dir] [--name '{name}-{n}.mp4'] [--concurrency 1]  One video per row
   reel still  <entry.ts> [--frame N] [-o out.png] [--quality high] [--watch]
   reel sheet  <entry.ts> [--count 12 | --every N | --frames 0,30,90 | --frames a:b] [--columns 4] [--guides] [-o sheet.jpg] [--watch]
   reel check  <entry.ts> [--sheet [-o sheet.jpg]] [--step N] [--frames a:b] [--title-safe 90] [--min-font-size 24] [--min-contrast 4.5] [--strict] [--watch]
+  reel check  <entry.ts> --data rows.csv [--strict]  Checks the video of every row
   reel preview [entry.ts | dir ...] [--port 3700] [--no-check] [--open]  A light player page that reloads on save
   reel studio  [entry.ts | dir ...] [--port 3700] [--no-check] [--open]  The editor: layers, timeline, inspector, code, export
   reel init   [dir] [--template title|film|showcase|trailer|stats] [--list] [--force]
@@ -58,6 +60,15 @@ Options:
   --pages         Pages, in place of --concurrency (advanced; with --segments, encoders per page)
   --segments      Encoders per page, with --pages (more than 1 is not deterministic)
   --frames        render, check: a:b is frames a to b-1; sheet: also a list, 0,30,90
+  --props         still, sheet, check, render: input props as a JSON object, '{"name":"An"}'
+  --data          render, check: a CSV (header row) or JSON (array of objects) file or https address,
+                  one video per row; columns fill the input props of the same name (case and accents
+                  aside); rows with errors are left out and listed; exit 1 if any row fails
+  --out           render, check with --data: the folder of the videos and batch.json (default
+                  out/<entry>-batch)
+  --name          render with --data: each file's name, with {field}, {column} and {n} (the row's
+                  number); its ending picks mp4, webm or gif (default {n}.mp4). With --data,
+                  --concurrency is the videos made at once (default 1)
   --frame         The frame of a still (default 0)
   --count         sheet: frames spread evenly over the video, first and last in (default 12)
   --every         sheet: one frame every N frames
@@ -238,6 +249,12 @@ interface Context {
  * then finds the browser, the page and the bundle ready), or in this process with --no-daemon.
  */
 async function fast(command: FastCommand, entry: string | undefined, values: FastValues, c: Context): Promise<number> {
+  // A batch (one video or check per row of a table) runs here, with a browser of its own.
+  if (values.data !== undefined) {
+    const { runBatchCommand } = await import("./batch.ts");
+    return runBatchCommand(command, entry, values, { cwd: c.cwd, cacheDir: c.cacheDir, chrome: c.chrome });
+  }
+  if (values.out !== undefined || values.name !== undefined) throw new ReelError("usage", "--out and --name name a batch's files: give the rows with --data");
   const once = async (): Promise<number> => {
     const t0 = performance.now();
     const req = fastRequest(command, entry, values);
@@ -304,11 +321,11 @@ async function inProcess(req: DaemonRequest, cacheDir: string, chrome: string | 
   const session = launch({ cacheDir, executablePath: chrome });
   try {
     if (req.cmd === "check") {
-      const open = () => session.open(req.entry, req.publicDir);
+      const open = () => session.open(req.entry, req.publicDir, req.props);
       return await runCheck(open, req.entry, req.publicDir, req.check, timings);
     }
     if (req.cmd !== "still" && req.cmd !== "sheet" && req.cmd !== "render") throw new ReelError("internal", `bad request ${req.cmd}`);
-    const project = await session.open(req.entry, req.publicDir);
+    const project = await session.open(req.entry, req.publicDir, req.props);
     lap("bundle (browser starting)");
     const result =
       req.cmd === "render"

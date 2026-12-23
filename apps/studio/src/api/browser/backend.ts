@@ -325,6 +325,10 @@ export function createBrowserBackend(o: BrowserBackendOptions) {
       o.exporter?.cancel(jobId);
     },
 
+    async takeOutput(jobId) {
+      return o.exporter?.take(jobId) ?? null;
+    },
+
     events(onEvent, onOpen) {
       listeners.add(onEvent);
       // Nothing to connect to: the studio is connected from the start.

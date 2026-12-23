@@ -22,6 +22,7 @@ pnpm reel render examples/title-intro/scene.ts -o out/title-intro.mp4
 | [svg-shapes](svg-shapes/) | An SVG logo that zooms and stays sharp, and shapes that draw themselves (`@js-stack/reel/svg`, 6 s) |
 | [charts](charts/) | Bar, line and donut charts from `data.json` growing in (`@js-stack/reel/charts`, 7 s) |
 | [transitions](transitions/) | Five parts joined by a fade, a crossfade, a slide and a wipe (`@js-stack/reel/transitions`, 9 s) |
+| [product-cards](product-cards/) | One video per row of `rows.csv`: typed input props (`schema`, `PropsOf`) filled by `reel render --data` (4 s each) |
 
 Examples with music or images make them with a script in `tools/` (nothing is downloaded); the
 `public/` folders they write are not committed. A browser test runs `reel check` on every

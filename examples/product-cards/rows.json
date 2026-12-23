@@ -1,0 +1,6 @@
+[
+  { "name": "Oak side chair", "tagline": "Solid wood, oiled by hand, made to last", "price": 149, "currency": "USD", "accent": "#e76f51", "photo": "/photos/3.png", "available": "2027-01-15", "isNew": true, "language": "en" },
+  { "name": "Bát gốm men lam", "tagline": "Gốm nung thủ công, men xanh \"lam\" cổ điển", "price": 320000, "currency": "VND", "accent": "#2a9d8f", "photo": "/photos/1.png", "available": "2027-02-01", "isNew": false, "language": "vi" },
+  { "name": "Brass desk lamp", "tagline": "Warm light, a heavy base, a long cord", "price": 89.5, "currency": "EUR", "accent": "#e9c46a", "photo": "/photos/2.png", "available": "2027-01-20", "isNew": true, "language": "en" },
+  { "name": "Cốc sứ trắng", "tagline": "Uống trà mỗi sáng", "price": 95000, "currency": "VND", "accent": "#8ab17d", "photo": "/photos/4.png", "available": "2027-03-08", "isNew": true, "language": "vi" }
+]

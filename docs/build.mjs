@@ -45,6 +45,8 @@ const NAV = [
       ["The studio", "guides/studio"],
       ["Writing with an AI chat", "guides/ai"],
       ["Captions from speech", "guides/captions"],
+      ["Videos from data", "guides/batch"],
+      ["Video từ dữ liệu (tiếng Việt)", "guides/batch-vi"],
       ["Studio (tiếng Việt)", "guides/studio-vi"],
       ["The preview page", "guides/preview"],
       ["Rendering", "guides/rendering"],

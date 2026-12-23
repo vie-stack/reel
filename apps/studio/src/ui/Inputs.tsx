@@ -9,11 +9,11 @@ import { scrollBar } from "@tv-ui/component/scroll-bar";
 import { t } from "../i18n/index.ts";
 import { changedInputs, fitInput, inputRows, type InputRow } from "../model/inputs.ts";
 import { rowsOf, Field } from "./fields.tsx";
-import { HEADER, Header, IconButton, Label, Note } from "./parts.tsx";
+import { EntryButton, HEADER, Header, IconButton, Label, Note, TABLE } from "./parts.tsx";
 import type { Studio } from "../studio.ts";
 import { useLook } from "../theme.ts";
 
-export function Inputs(props: { studio: Studio; width: number; height: number; header?: Element; ref?: (node: HostNode) => void }): Element {
+export function Inputs(props: { studio: Studio; width: number; height: number; header?: Element; /** Opens the Batch: one video per row of a table. */ onBatch?: () => void; ref?: (node: HostNode) => void }): Element {
   const theme = useTheme();
   const c = theme.colors;
   const look = useLook();
@@ -63,6 +63,10 @@ export function Inputs(props: { studio: Studio; width: number; height: number; h
             gap={10}
           >
             <Label width={inner()} maxLines={3} color={c.mutedForeground}>{s.local ? t("inputsNote") : t("inputsDemo")}</Label>
+            {/* The Batch: the same fields, filled from a table, one video per row. */}
+            <Show when={props.onBatch}>
+              <EntryButton icon={TABLE} title={t("batchOpen")} note={t("batchOpenNote")} width={inner()} onPress={() => props.onBatch?.()} />
+            </Show>
             <For each={rowsOf(rows().map((r) => r.spec))} keyed={(row) => row.map((spec) => spec.prop).join(" ")}>
               {(line) => (
                 <HostList orientation="horizontal" gap={8} width={inner()} scroll="none">
@@ -92,6 +96,7 @@ export function Inputs(props: { studio: Studio; width: number; height: number; h
               </Button>
               <Show when={changed()}>{(n) => <Label color={c.mutedForeground}>{t("inputsChanged", { count: n() })}</Label>}</Show>
             </HostList>
+
           </HostList>
           {scrollBar()({ target: list, orientation: "vertical", x: 0, y: 0, width: props.width, height: props.height - HEADER })}
         </Box>

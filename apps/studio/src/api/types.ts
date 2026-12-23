@@ -213,6 +213,10 @@ export interface RenderRequest {
   scale?: number;
   /** GIF: frames per second. */
   fps?: number;
+  /** Input props the composition is set up with (a batch's row), in place of its defaults. */
+  props?: Record<string, string | number | boolean>;
+  /** The file is kept for `takeOutput` (the browser) and told apart from the export dialog's: a batch's render. */
+  keep?: boolean;
 }
 
 export interface RenderJob {
@@ -226,6 +230,8 @@ export interface RenderJob {
   totalFrames: number;
   percent: number;
   error?: ReelProblem;
+  /** A batch's render (see `RenderRequest.keep`). */
+  keep?: boolean;
 }
 
 /** What `/events` sends. */

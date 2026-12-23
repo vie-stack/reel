@@ -5,6 +5,15 @@ import type { InputProps, InputValue, PropField, PropsSchema } from "../core/pro
 
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const IMAGE = /^(?:\/|\.\/|https?:\/\/)[^\s]*\.(?:png|jpe?g|webp|gif|avif|svg)$/i;
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Whether `value` is a day that exists, written `2026-12-22`. */
+export function isDate(value: string): boolean {
+  const m = DATE.exec(value);
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!));
+  return d.getUTCMonth() === +m[2]! - 1 && d.getUTCDate() === +m[3]!;
+}
 
 /** The field of a prop with no schema entry, from its default value. */
 export function inferField(value: InputValue): PropField {
@@ -12,6 +21,7 @@ export function inferField(value: InputValue): PropField {
   if (typeof value === "boolean") return { type: "boolean" };
   if (HEX.test(value)) return { type: "color" };
   if (IMAGE.test(value)) return { type: "image" };
+  if (isDate(value)) return { type: "date" };
   return { type: "text", ...(value.includes("\n") ? { multiline: true } : {}) };
 }
 
@@ -55,6 +65,8 @@ export function coerceProp(field: PropField, value: unknown): InputValue | undef
       return typeof value === "string" && HEX.test(value.trim()) ? value.trim() : undefined;
     case "select":
       return typeof value === "string" && field.options.includes(value) ? value : undefined;
+    case "date":
+      return typeof value === "string" && isDate(value.trim()) ? value.trim() : undefined;
     default:
       return typeof value === "string" ? value : undefined;
   }

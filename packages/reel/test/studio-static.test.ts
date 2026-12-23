@@ -305,6 +305,44 @@ export default defineComposition({
     expect(["aac", "opus"]).toContain((await input.getPrimaryAudioTrack())?.codec);
   });
 
+  it("renders a batch's rows in the browser with their own props, keeping the files instead of downloading them", async () => {
+    await idle();
+    const code = `import { defineComposition } from "@js-stack/reel";
+import { color, text } from "@js-stack/reel/schema";
+export default defineComposition({
+  width: 320, height: 180, fps: 30, durationInFrames: 15, background: "#000000",
+  props: { name: "One", accent: "#5fa1f3" },
+  schema: { name: text({ required: true }), accent: color() },
+  setup(stage, p) {
+    stage.node({ name: "box", x: 0, y: 0, w: 320, h: 180, color: p.accent });
+    stage.node({ name: "label", x: 20, y: 60, w: 280, text: p.name, fontSize: 32, color: "#ffffff" });
+  },
+});`;
+    await page.evaluate(`__studio.createComposition({ name: "batch-rows", template: "code", code: ${JSON.stringify(code)} })`);
+    await until("the project open", '__studio.current()?.name === "batch-rows" && __studio.config()?.schema?.name');
+    const downloads = await page.evaluate<number>("globalThis.__blobs.length");
+    const sizes = await page.evaluate<number[]>(`(async () => {
+      const out = [];
+      for (const [i, props] of [{ name: "Ạnh Đào", accent: "#e76f51" }, { name: "Two, with a comma", accent: "#2a9d8f" }].entries()) {
+        const r = await __studio.renderFile({ kind: "video", output: "out/row-" + i + ".mp4", props, quality: "low" }, () => {}, new AbortController().signal);
+        const head = new Uint8Array(await r.blob.slice(4, 8).arrayBuffer());
+        out.push(String.fromCharCode(...head) === "ftyp" ? r.blob.size : -1);
+      }
+      return out;
+    })()`);
+    expect(sizes.every((n) => n > 1000)).toBe(true);
+    expect(sizes[0]).not.toBe(sizes[1]);
+    // Kept for the batch's zip: nothing was handed to the browser as a download.
+    expect(await page.evaluate<number>("globalThis.__blobs.length")).toBe(downloads);
+    // A cancelled row rejects and leaves nothing behind.
+    const cancelled = await page.evaluate<string>(`(async () => {
+      const c = new AbortController();
+      const p = __studio.renderFile({ kind: "video", output: "out/x.mp4", props: { name: "X" }, quality: "low" }, () => c.abort(), c.signal);
+      return p.then(() => "done", (e) => e?.name ?? String(e));
+    })()`);
+    expect(cancelled).not.toBe("done");
+  });
+
   it("ran without an error on the page", () => expect(errors).toEqual([]));
 
   it("is an installable web app: its manifest, its icons and the app shell kept for offline use", async () => {

@@ -291,7 +291,9 @@ pnpm bench:reel                                                        # reel's 
   for `public/`. The gallery is its own repository (vie-stack/reel-gallery): entries are links with
   a thumbnail, never project code; sharing downloads the entry's two files and opens GitHub's
   upload page (a fork and a pull request), and that repository's CI checks and renders the entry.
-  Their browser tests fake GitHub in the page (`test/fixtures/github-fake.ts`).
+  Their browser tests fake GitHub in the page (`test/fixtures/github-fake.ts`; `fakeGitHubAtStart` also answers
+  the renderer's image worker, which downloads thumbnails with `XMLHttpRequest`, so it is set before the app starts).
+  A thumbnail shows a spinner while it loads and an image icon with "No preview" when it cannot (`GalleryThumb`).
 - **Preview.** `reel preview [paths]` serves a player for every composition
   it finds: timeline, keys (space, arrows, shift for 1 s, `l` loop), problems from `reel check`
   on the timeline, an editor for imported JSON files, and the studio backend APIs (`/api/inspect`,

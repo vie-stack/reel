@@ -512,6 +512,7 @@ export const vi: Record<MessageKey, string> = {
   galleryNote: "Video mọi người chia sẻ từ kho GitHub công khai của chính họ (liệt kê trong {{repo}}). Mở một video để có bản sao sửa được.",
   galleryLoading: "Đang đọc thư viện…",
   galleryFailed: "Không đọc được thư viện: {{error}}",
+  galleryNoThumb: "Không có ảnh",
   galleryEmpty: "Chưa có mục nào. Hãy là người đầu tiên: Chia sẻ lên thư viện.",
   galleryBy: "của {{author}}",
   galleryOpen: "Mở một bản sao",

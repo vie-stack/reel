@@ -9,7 +9,7 @@ import { inflateSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findChrome, launchChrome, type CdpBrowser, type CdpPage } from "../src/node/cdp.ts";
 import { startPreview, studioAppDir, type Preview } from "../src/node/preview.ts";
-import { FAKE_PROJECT, installFakeGitHub } from "./fixtures/github-fake.ts";
+import { FAKE_GALLERY_PICTURES, FAKE_PROJECT, fakeGitHubAtStart, installFakeGitHub } from "./fixtures/github-fake.ts";
 
 const example = fileURLToPath(new URL("../../../examples/title-intro/scene.ts", import.meta.url));
 const chartsExample = fileURLToPath(new URL("../../../examples/charts/scene.ts", import.meta.url));
@@ -1001,6 +1001,71 @@ export default defineComposition({
     await page.evaluate('__studio.open("0")');
     await inPage("original scene back", '__studio.currentId() === "0" && __studio.index()');
   }, 240_000);
+
+  it("draws the gallery's thumbnails when it opens, again after it is closed and opened, and when its rows are drawn again; a missing one says so", async () => {
+    // A page of its own, made with the fake GitHub in place before the app starts: the renderer's image
+    // worker downloads the thumbnails, and it is made at start.
+    const main = page;
+    const own = await browser.newPage();
+    own.onLog((type, text) => type === "error" && errors.push(text));
+    try {
+      page = own;
+      await page.call("Page.addScriptToEvaluateOnNewDocument", { source: fakeGitHubAtStart({ "ada/films": FAKE_PROJECT, "vie-stack/reel-gallery": FAKE_GALLERY_PICTURES }) });
+      await page.setViewport(1440, 900);
+      await page.navigate(studio.url);
+      await inPage("the scene", "globalThis.__studio?.index()", 30_000);
+      // The middle of an entry's thumbnail: its row's left padding (8), the frame's line, half its width.
+      const middleOf = async (title: string) => {
+        const r = (await page.evaluate<{ x: number; y: number; width: number; height: number } | null>(`__studioPlace("Open a copy: ${title}")`))!;
+        return { x: Math.round(r.x + 8 + 1 + 80), y: Math.round(r.y + r.height / 2) };
+      };
+      const shot = async () => {
+        const png = pngPixels(await page.screenshot(1440, 900));
+        const scale = png.width / 1440;
+        return (at: { x: number; y: number }) => {
+          const i = (Math.round(at.y * scale) * png.width + Math.round(at.x * scale)) * png.channels;
+          return [png.data[i]!, png.data[i + 1]!, png.data[i + 2]!];
+        };
+      };
+      const near = (got: number[], want: number[]) => got.every((v, i) => Math.abs(v - want[i]!) <= 12);
+      const BLUE = [0x33, 0x66, 0xff];
+      const ORANGE = [0xff, 0x99, 0x00];
+      const GREEN = [0x22, 0xcc, 0x66];
+      const drawn = async (what: string, titles: [string, number[]][]) =>
+        until(what, async () => {
+          const pixel = await shot();
+          for (const [title, color] of titles) if (!near(pixel(await middleOf(title)), color)) return false;
+          return true;
+        });
+      const close = async () => {
+        await key("Escape");
+        await inPage("the gallery closed", '!__studioPlace("Open a copy: Neon")');
+      };
+
+      await click("Gallery");
+      await inPage("the entries listed", '__studioPlace("Open a copy: Lost")');
+      // The late picture is still on its way: its box shows no picture yet (a spinner on the muted fill).
+      expect(near((await shot())(await middleOf("Late")), GREEN)).toBe(false);
+      await drawn("the thumbnails drawn", [["Neon", BLUE], ["Sun", ORANGE], ["Late", GREEN]]);
+      // A missing picture says so in its box, beside its title, once the renderer gives it up.
+      await inPage("the missing picture's fallback", `JSON.stringify(__studioInk("Open a copy: Lost")).includes("No preview")`);
+
+      // Closed and opened again: the pictures the renderer holds are drawn at once in the new rows.
+      await close();
+      await click("Gallery");
+      await drawn("the thumbnails drawn again", [["Neon", BLUE], ["Sun", ORANGE], ["Late", GREEN]]);
+
+      // The same entries as new objects while it is open (a new read of the index): every row is drawn
+      // again with a picture already in, and keeps it.
+      await page.evaluate(`__studio.gallery.entries.set(__studio.gallery.entries.now().map((e) => ({ ...e })))`);
+      await wait(1500);
+      await drawn("the thumbnails kept", [["Neon", BLUE], ["Sun", ORANGE], ["Late", GREEN]]);
+      await close();
+    } finally {
+      page = main;
+      await own.close();
+    }
+  });
 
   it("played without an error on the page", () => expect(errors).toEqual([]));
 });

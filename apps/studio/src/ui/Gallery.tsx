@@ -6,15 +6,16 @@
 // page, which opens the pull request. The studio holds no token.
 import { createMemo, createSignal, For, Show, untrack, type Element } from "solid-js";
 import { Box, Focusable, HostList } from "@tv-ui/base";
-import { Button, Dialog, Image, Input, useTheme } from "@tv-ui/component";
+import { Button, Dialog, Icon, Image, Input, useTheme } from "@tv-ui/component";
+import { image as imageIcon } from "@tv-ui/component/icons";
 import { dragToClose } from "@tv-ui/component/dialog/drag";
 import { t, type MessageKey } from "../i18n/index.ts";
 import { checkShare, entryJson, projectReadme, slugOf, THUMBNAIL, uploadPage, type GalleryEntry, type ShareForm } from "../lib/gallery.ts";
 import type { Studio } from "../studio.ts";
-import { cursors, LINE, useLook } from "../theme.ts";
+import { cursors, LINE, metrics, useLook } from "../theme.ts";
 import { githubMessage, useDialogFit, useDialogPresence } from "./Dialogs.tsx";
 import { BusyButton, Working } from "./Busy.tsx";
-import { Label } from "./parts.tsx";
+import { CenteredLabel, Label, Spinner } from "./parts.tsx";
 
 const WIDTH = 640;
 const PAD = 20;
@@ -22,6 +23,42 @@ const PAD = 20;
 const GALLERY_BODY = 480;
 const CLEAR = "#00000000";
 const THUMB_WIDE = { width: 160, height: 90 };
+
+/**
+ * An entry's thumbnail in its frame: a spinner while it loads, and an image icon with "No preview"
+ * when it cannot (a missing file, no network), so a row never shows an empty box.
+ */
+function GalleryThumb(props: { src: string; width: number; height: number; alt: string }): Element {
+  const theme = useTheme();
+  const c = theme.colors;
+  const center = (child: Element) => (
+    <Box width={props.width} height={props.height} direction="column" justify="center" align="center" gap={theme.spacing.xs}>
+      {child}
+    </Box>
+  );
+  return (
+    <Image
+      x={LINE}
+      y={LINE}
+      width={props.width}
+      height={props.height}
+      src={props.src}
+      fit="cover"
+      radius={theme.radius.sm}
+      color={c.muted}
+      alt={props.alt}
+      placeholder={center(<Spinner />)}
+      fallback={center(
+        <>
+          <Icon icon={imageIcon} size={metrics.tabIcon} color={c.mutedForeground} />
+          <CenteredLabel width={props.width - 2 * theme.spacing.xs} color={c.mutedForeground}>
+            {t("galleryNoThumb")}
+          </CenteredLabel>
+        </>,
+      )}
+    />
+  );
+}
 
 export function GalleryDialog(props: { studio: Studio; onClose: () => void; onShare: () => void }): Element {
   const fit = useDialogFit(WIDTH, PAD);
@@ -99,7 +136,7 @@ export function GalleryDialog(props: { studio: Studio; onClose: () => void; onSh
                         style={{ radius: theme.radius.sm, color: CLEAR, alpha: 1, $hover: { color: c.muted }, $focus: { color: c.focus }, $disabled: { alpha: 0.4 } }}
                       >
                         <Box width={THUMB.width + 2 * LINE} height={THUMB.height + 2 * LINE} color={c.muted} border={{ width: LINE, color: look.frame }} clip>
-                          <Image x={LINE} y={LINE} width={THUMB.width} height={THUMB.height} src={g.thumbnail(e())} fit="cover" radius={theme.radius.sm} color={c.muted} alt={e().title} />
+                          <GalleryThumb src={g.thumbnail(e())} width={THUMB.width} height={THUMB.height} alt={e().title} />
                         </Box>
                         <Box width={text} direction="column" gap={3}>
                           <Label width={text} color={c.foreground}>{e().title}</Label>

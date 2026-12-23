@@ -52,6 +52,24 @@ export function readIndex(json: unknown): GalleryEntry[] {
   return out;
 }
 
+const same = (a: GalleryEntry, b: GalleryEntry) =>
+  a.slug === b.slug && a.title === b.title && a.author === b.author && a.description === b.description && a.url === b.url && a.thumbnail === b.thumbnail;
+
+/**
+ * The entries of a new read, keeping each one the last read had unchanged (the same object), and the
+ * last list itself when nothing changed. The gallery reads its index again on every open while the
+ * last list shows: a row given a new object with the same thumbnail would load its picture again.
+ */
+export function keepEntries(last: readonly GalleryEntry[] | string | null, next: readonly GalleryEntry[]): readonly GalleryEntry[] {
+  if (!Array.isArray(last)) return next;
+  const old = new Map((last as readonly GalleryEntry[]).map((e) => [e.slug, e]));
+  const kept = next.map((e) => {
+    const was = old.get(e.slug);
+    return was && same(was, e) ? was : e;
+  });
+  return kept.length === last.length && kept.every((e, i) => e === last[i]) ? last : kept;
+}
+
 /** A slug for an entry's files: lower case letters, digits and dashes. */
 export function slugOf(title: string, author: string): string {
   const part = (s: string) =>

@@ -23,7 +23,7 @@ const ready = (() => {
 })();
 
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff": "font/woff", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".mp4": "video/mp4" };
-const KEYS: Record<string, number> = { Enter: 13, Escape: 27, Backspace: 8, End: 35 };
+const KEYS: Record<string, number> = { Enter: 13, Escape: 27, Backspace: 8, " ": 32, End: 35, ArrowLeft: 37, ArrowRight: 39 };
 
 describe.skipIf(!ready)("the static studio", { timeout: 120_000 }, () => {
   let server: Server;
@@ -59,11 +59,12 @@ describe.skipIf(!ready)("the static studio", { timeout: 120_000 }, () => {
     await mouse("mousePressed", x, y, 1);
     await mouse("mouseReleased", x, y);
   };
-  const key = async (name: string) => {
+  /** A key pressed and let go; `modifiers` as the DevTools protocol counts them (Ctrl is 2). */
+  const key = async (name: string, modifiers = 0) => {
     const code = KEYS[name] ?? name.toUpperCase().charCodeAt(0);
-    const text = name === "Enter" ? "\r" : name.length === 1 ? name : undefined;
-    await page.call("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key: name, windowsVirtualKeyCode: code, text });
-    await page.call("Input.dispatchKeyEvent", { type: "keyUp", key: name, windowsVirtualKeyCode: code });
+    const text = name === "Enter" ? "\r" : name.length === 1 && !modifiers ? name : undefined;
+    await page.call("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key: name, windowsVirtualKeyCode: code, text, modifiers });
+    await page.call("Input.dispatchKeyEvent", { type: "keyUp", key: name, windowsVirtualKeyCode: code, modifiers });
   };
   const type = async (text: string) => {
     for (const ch of text) await key(ch);
@@ -383,6 +384,47 @@ export default defineComposition({
     } finally {
       slow = 0;
       await cold.close();
+    }
+  });
+
+  it.each([
+    ["a desktop", 1440, 900],
+    ["a phone's size", 390, 844],
+  ])("the keys work right after a project opens from the projects dialog, with no click (%s)", async (_, width, height) => {
+    // A first visit (a new profile): the dialog opens by itself, before anything had the focus.
+    const kept = page;
+    page = await browser.newPage();
+    try {
+      await page.setViewport(width, height);
+      await open();
+      await click("Open a copy: title-intro");
+      await until("the project open", '!__studio.loading() && __studio.current() && __studio.index()?.all.length > 0 && !__studioViews.dialog()');
+      // The focus is given back a moment after the dialog went: past it too.
+      await wait(500);
+      const frame = () => page.evaluate<number>("__studio.frame()");
+      const from = await frame();
+      await key("ArrowRight");
+      await key("ArrowRight");
+      expect(await frame()).toBe(from + 2);
+      await key("ArrowLeft");
+      expect(await frame()).toBe(from + 1);
+      await key(" ");
+      await until("playing", "__studio.playing()");
+      await key(" ");
+      await until("paused", "!__studio.playing()");
+      await key("e", 2);
+      await until("the export dialog", '__studioViews.dialog() === "export"');
+      // The dialog closed again, the keys are the studio's again.
+      await until("the export dialog drawn", '__studioPlace("WebM")');
+      await wait(400);
+      await key("Escape");
+      await until("the export dialog closed", "!__studioViews.dialog()");
+      const at = await frame();
+      await key("ArrowRight");
+      expect(await frame()).toBe(at + 1);
+    } finally {
+      await page.close();
+      page = kept;
     }
   });
 

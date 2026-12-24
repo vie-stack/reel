@@ -188,6 +188,10 @@ pnpm bench:reel                                                        # reel's 
   color of the old theme left on the canvas; `__studioSettings` switches as the top bar does).
   An action that can take time shows on the control that started it (`BusyButton`, `Working`,
   `IconButton`'s `busy`): never disable that control, or its focus falls to the dialog's body.
+  A dialog that closes gives the focus back to what opened it. With nothing to go back to (a first
+  visit opens on the projects), the shell puts it on the preview, so the arrows, Space and Ctrl+E work
+  with no click (`ui/Shell.tsx`; `packages/reel/test/studio-static.test.ts`, "the keys work right after
+  a project opens…").
   Anything added follows Studio's own style exactly (`apps/studio/DESIGN.md`, "Rules") and never
   falls back to a tv-ui default where Studio differs: radius 0 (tv-ui caps round shapes at
   `radius.full`, so its pills, knobs, thumbs and dots are square too), 1px borders, hover changes

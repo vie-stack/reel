@@ -99,6 +99,8 @@ export function Shell(props: { studio: Studio; screen: Screen; device: Device })
   const previewWidth = () => leftWidth() - side() - BAR;
   const inspector = () => clampSize(H() * sizes.inspector(), 140, H() - BAR - 160);
 
+  const empty = createMemo(() => !s.loading() && !s.compositions().length);
+
   // ---- The panes' order for Tab ----
 
   const nodes: Partial<Record<Pane, HostNode>> = {};
@@ -117,6 +119,22 @@ export function Shell(props: { studio: Studio; screen: Screen; device: Device })
     const next = order[i < 0 ? (by > 0 ? 0 : order.length - 1) : (i + by + order.length) % order.length];
     if (next) focus(next);
   };
+
+  // Once no dialog is open the keys are the studio's: a project opened where there was none, or a dialog
+  // that opened before anything had the focus, leaves it on the picture, where the arrows step frames
+  // (else tv-ui gives it to the first control of the top bar, and they move along the bar).
+  let fromNone = false;
+  createEffect(
+    () => ({ none: empty(), free: !dialog() && !s.question() }),
+    ({ none, free }, before) => {
+      if (none) fromNone = true;
+      else if (before && free) {
+        const lost = !before.free && !(root && holds(root, untrack(active)));
+        if ((fromNone || lost) && root && nodes.preview && holds(root, nodes.preview)) focus(nodes.preview);
+        fromNone = false;
+      }
+    },
+  );
 
   const onKeyDown = (e: HostKeyEvent): boolean => {
     // A dialog has the keys to itself.
@@ -260,7 +278,6 @@ export function Shell(props: { studio: Studio; screen: Screen; device: Device })
       onValueChange={(v) => sideTab.set(v as SideTab)}
     />
   );
-  const empty = createMemo(() => !s.loading() && !s.compositions().length);
   // With no project yet, the browser's studio opens on its projects: start one, or copy an example.
   // Once per time it is left with none: the effect runs when `empty` changes only, and a theme or
   // language switch changes the shell in place (main.tsx), so a dialog a person closed stays closed.

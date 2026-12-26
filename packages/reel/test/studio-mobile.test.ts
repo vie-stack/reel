@@ -95,14 +95,18 @@ describe.skipIf(!ready)("the studio on touch screens", { timeout: 120_000 }, () 
   // A label that starts with "=" is matched whole, others by their start.
   const find = (label: string) => (label.startsWith("=") ? `__studioPlace(${JSON.stringify(label.slice(1))}, true)` : `__studioPlace(${JSON.stringify(label)})`);
   const place = (label: string) => page.evaluate<Rect | null>(find(label));
-  /** Where a label is once it has stopped moving (a sheet slides in). */
+  /**
+   * Where a label is once it has stopped moving (a sheet slides in). One below the window has not started yet: a
+   * dialog waits there until its height is known.
+   */
   const settled = async (label: string): Promise<Rect> => {
     await inPage(`"${label}" on the screen`, find(label));
+    const bottom = await page.evaluate<number>("innerHeight");
     let r = await place(label);
     for (let i = 0; i < 40; i++) {
       await wait(100);
       const again = await place(label);
-      if (again && r && JSON.stringify(again) === JSON.stringify(r)) break;
+      if (again && r && again.y < bottom && JSON.stringify(again) === JSON.stringify(r)) break;
       r = again;
     }
     if (!r) throw new Error(`"${label}" left the screen`);
